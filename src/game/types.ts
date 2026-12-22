@@ -1,6 +1,10 @@
-export type BossId = 'hr' | 'tech' | 'nontech' | 'knowitall'
+export type BossId = 'tech' | 'hr' | 'nontech' | 'knowitall'
 
-export type PlayerAvatarId = 'rahul' | 'neha' | 'aarav' | 'meera'
+export type DuckAgentId = 'sync' | 'grind' | 'match1' | 'match2' | 'match3' | 'boss' | 'forge'
+
+export type DuckState = 'IDLE' | 'WALKING' | 'WORKING' | 'HANDOFF' | 'SLACKING'
+
+export type BgmTrack = 'lofi' | 'rush' | 'funk'
 
 export type MemeTag =
   | 'BUZZWORD_OVERLOAD'
@@ -12,29 +16,15 @@ export type MemeTag =
   | 'REDEMPTION'
   | 'REJECTED'
 
-export interface BossProfile {
+export interface RoleBrief {
   id: BossId
-  name: string
-  archetype: string
-  role: string
+  label: string
+  bossName: string
   company: string
-  tier: 'S' | 'A' | 'B'
   tagline: string
-  openingLine: string
   winLine: string
   loseLine: string
   accent: string
-  portraitUrl: string
-}
-
-export interface PlayerAvatar {
-  id: PlayerAvatarId
-  name: string
-  field: string
-  category: 'Tech' | 'Non-Tech'
-  tier: 'S' | 'A'
-  perk: string
-  portraitUrl: string
 }
 
 export interface WeakBullet {
@@ -74,33 +64,47 @@ export type TurnVerdict = 'crit' | 'hit' | 'backfire'
 
 export interface TurnOutcome {
   verdict: TurnVerdict
+  podId: 'match1' | 'match2' | 'match3'
   cardTitle: string
   bulletId: string
-  bossDamage: number
-  playerDamage: number
-  playerHeal: number
+  progressGain: number
+  impatienceGain: number
   comboAfter: number
   line: string
   memeTag: MemeTag
   rewrittenBullet: string | null
 }
 
-export type FightStatus = 'playing' | 'won' | 'lost'
+export interface DuckAgentInfo {
+  id: DuckAgentId
+  name: string
+  station: string
+  spriteUrl: string
+  state: DuckState
+  statusText: string
+  bubble: string | null
+  lastScore: number | null
+  lastRoast: string | null
+}
 
-export interface FightState {
-  payload: RoastPayload
-  playerAvatarId: PlayerAvatarId
-  status: FightStatus
-  playerHp: number
-  maxPlayerHp: number
-  bossHp: number
-  maxBossHp: number
-  patience: number
-  maxPatience: number
+export type OfficePhase = 'idle' | 'active' | 'won' | 'lost'
+
+export interface OfficeState {
+  phase: OfficePhase
+  roleId: BossId
+  payload: RoastPayload | null
+  matchScore: number
+  targetScore: number
+  impatience: number
+  maxImpatience: number
+  turnsLeft: number
+  maxTurns: number
   combo: number
   activeBulletIndex: number
   fixedBullets: Record<string, string>
   usedCardIds: string[]
+  podCursor: number
   lastOutcome: TurnOutcome | null
   log: TurnOutcome[]
+  ducks: Record<DuckAgentId, DuckAgentInfo>
 }

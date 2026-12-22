@@ -1,22 +1,19 @@
-type SfxName = 'boom' | 'crit' | 'trombone' | 'click' | 'win' | 'lose'
+import type { BgmTrack } from './types'
+
+type SfxName = 'quack' | 'crit' | 'trombone' | 'printer' | 'boom' | 'click' | 'win' | 'lose'
+
+const TRACK_URLS: Record<BgmTrack, string> = {
+  lofi: '/assets/audio/bgm-lofi.mp3',
+  rush: '/assets/audio/bgm-rush.mp3',
+  funk: '/assets/audio/bgm-funk.mp3',
+}
 
 let audioCtx: AudioContext | null = null
 let isMuted = false
 let isBgmMuted = false
-let currentAudio: HTMLAudioElement | null = null
+let activeTrack: BgmTrack = 'lofi'
 let bgmAudio: HTMLAudioElement | null = null
-let bgmTimer: number | null = null
-let bgmStep = 0
-
-// 16-step 8-bit retro boss-fight loop (D minor chiptune)
-const LEAD_HZ = [
-  293.66, 0, 349.23, 440, 523.25, 0, 440, 349.23,
-  329.63, 0, 392, 440, 587.33, 523.25, 440, 0,
-]
-const BASS_HZ = [
-  146.83, 146.83, 146.83, 146.83, 116.54, 116.54, 116.54, 116.54,
-  130.81, 130.81, 130.81, 130.81, 110, 110, 130.81, 146.83,
-]
+let currentVoice: HTMLAudioElement | null = null
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -31,24 +28,21 @@ function getCtx(): AudioContext | null {
   return audioCtx
 }
 
-export function setMuted(muted: boolean): void {
-  isMuted = muted
-  if (muted) {
-    stopVoice()
-    stopBgm()
-  }
+export function unlockAudio(): void {
+  getCtx()
 }
 
 export function getMuted(): boolean {
   return isMuted
 }
 
-export function setBgmMuted(muted: boolean): void {
-  isBgmMuted = muted
+export function setMuted(muted: boolean): void {
+  isMuted = muted
   if (muted) {
+    stopVoice()
     stopBgm()
-  } else if (!isMuted) {
-    startBgm()
+  } else if (!isBgmMuted) {
+    startBgm(activeTrack)
   }
 }
 
@@ -56,64 +50,35 @@ export function getBgmMuted(): boolean {
   return isBgmMuted
 }
 
-export function unlockAudio(): void {
-  getCtx()
+export function setBgmMuted(muted: boolean): void {
+  isBgmMuted = muted
+  if (muted) {
+    stopBgm()
+  } else if (!isMuted) {
+    startBgm(activeTrack)
+  }
 }
 
-export function startBgm(): void {
+export function getBgmTrack(): BgmTrack {
+  return activeTrack
+}
+
+export function startBgm(track: BgmTrack = activeTrack): void {
+  activeTrack = track
   if (isMuted || isBgmMuted || typeof window === 'undefined') return
-  if (bgmAudio || bgmTimer !== null) return
 
-  // Prefer user's FlowMusic track at public/assets/bgm.mp3; fall back cleanly to 8-bit chiptune loop
-  const track = new Audio('/assets/bgm.mp3')
-  track.loop = true
-  track.volume = 0.2
-  bgmAudio = track
-  track.play().catch(() => {
-    if (bgmAudio === track) bgmAudio = null
-    startChiptuneBgm()
+  const targetSrc = TRACK_URLS[track]
+  if (bgmAudio && bgmAudio.dataset.track === track && !bgmAudio.paused) return
+
+  stopBgm()
+  const el = new Audio(targetSrc)
+  el.dataset.track = track
+  el.loop = true
+  el.volume = 0.24
+  bgmAudio = el
+  el.play().catch(() => {
+    if (bgmAudio === el) bgmAudio = null
   })
-}
-
-function startChiptuneBgm(): void {
-  if (isMuted || isBgmMuted || bgmTimer !== null || typeof window === 'undefined') return
-  const ctx = getCtx()
-  if (!ctx) return
-
-  bgmTimer = window.setInterval(() => {
-    if (isMuted || isBgmMuted) return
-    const c = getCtx()
-    if (!c) return
-    const now = c.currentTime
-    const lead = LEAD_HZ[bgmStep % LEAD_HZ.length]
-    const bass = BASS_HZ[bgmStep % BASS_HZ.length]
-
-    if (lead > 0) {
-      const osc = c.createOscillator()
-      const gain = c.createGain()
-      osc.type = 'square'
-      osc.frequency.setValueAtTime(lead, now)
-      gain.gain.setValueAtTime(0.032, now)
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
-      osc.connect(gain).connect(c.destination)
-      osc.start(now)
-      osc.stop(now + 0.17)
-    }
-
-    if (bass > 0) {
-      const osc = c.createOscillator()
-      const gain = c.createGain()
-      osc.type = 'triangle'
-      osc.frequency.setValueAtTime(bass, now)
-      gain.gain.setValueAtTime(0.05, now)
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18)
-      osc.connect(gain).connect(c.destination)
-      osc.start(now)
-      osc.stop(now + 0.19)
-    }
-
-    bgmStep += 1
-  }, 220)
 }
 
 export function stopBgm(): void {
@@ -122,9 +87,11 @@ export function stopBgm(): void {
     bgmAudio.currentTime = 0
     bgmAudio = null
   }
-  if (bgmTimer !== null && typeof window !== 'undefined') {
-    window.clearInterval(bgmTimer)
-    bgmTimer = null
+}
+
+function duckBgm(ducked: boolean): void {
+  if (bgmAudio) {
+    bgmAudio.volume = ducked ? 0.08 : 0.24
   }
 }
 
@@ -137,14 +104,50 @@ export function playSfx(name: SfxName): void {
   if (name === 'click') {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.setValueAtTime(620, now)
-    osc.frequency.setValueAtTime(420, now + 0.03)
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(540, now)
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.045)
     gain.gain.setValueAtTime(0.11, now)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05)
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
-    osc.stop(now + 0.065)
+    osc.stop(now + 0.055)
+    return
+  }
+
+  if (name === 'quack') {
+    const osc = ctx.createOscillator()
+    const filter = ctx.createBiquadFilter()
+    const gain = ctx.createGain()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(320, now)
+    osc.frequency.linearRampToValueAtTime(420, now + 0.05)
+    osc.frequency.linearRampToValueAtTime(260, now + 0.14)
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(950, now)
+    filter.Q.setValueAtTime(4, now)
+    gain.gain.setValueAtTime(0.18, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
+    osc.connect(filter).connect(gain).connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.17)
+    return
+  }
+
+  if (name === 'printer') {
+    const notes = [880, 1174.66]
+    notes.forEach((f, i) => {
+      const start = now + i * 0.09
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(f, start)
+      gain.gain.setValueAtTime(0.16, start)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(start)
+      osc.stop(start + 0.27)
+    })
     return
   }
 
@@ -152,13 +155,13 @@ export function playSfx(name: SfxName): void {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = 'sine'
-    osc.frequency.setValueAtTime(150, now)
-    osc.frequency.exponentialRampToValueAtTime(32, now + 0.42)
-    gain.gain.setValueAtTime(0.5, now)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48)
+    osc.frequency.setValueAtTime(140, now)
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.36)
+    gain.gain.setValueAtTime(0.38, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4)
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
-    osc.stop(now + 0.5)
+    osc.stop(now + 0.42)
     return
   }
 
@@ -167,13 +170,13 @@ export function playSfx(name: SfxName): void {
     freqs.forEach((f, i) => {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = 'square'
+      osc.type = 'triangle'
       osc.frequency.setValueAtTime(f, now + i * 0.045)
-      gain.gain.setValueAtTime(0.11, now + i * 0.045)
+      gain.gain.setValueAtTime(0.14, now + i * 0.045)
       gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.22)
       osc.connect(gain).connect(ctx.destination)
       osc.start(now + i * 0.045)
-      osc.stop(now + i * 0.045 + 0.23)
+      osc.stop(now + i * 0.045 + 0.24)
     })
     return
   }
@@ -182,13 +185,13 @@ export function playSfx(name: SfxName): void {
     const notes = [293.66, 277.18, 261.63, 246.94]
     notes.forEach((f, i) => {
       const start = now + i * 0.16
-      const dur = i === 3 ? 0.44 : 0.14
+      const dur = i === 3 ? 0.42 : 0.14
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = 'sawtooth'
       osc.frequency.setValueAtTime(f, start)
-      if (i === 3) osc.frequency.linearRampToValueAtTime(f - 20, start + dur)
-      gain.gain.setValueAtTime(0.11, start)
+      if (i === 3) osc.frequency.linearRampToValueAtTime(f - 18, start + dur)
+      gain.gain.setValueAtTime(0.09, start)
       gain.gain.exponentialRampToValueAtTime(0.001, start + dur)
       osc.connect(gain).connect(ctx.destination)
       osc.start(start)
@@ -198,59 +201,54 @@ export function playSfx(name: SfxName): void {
   }
 
   if (name === 'win') {
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5]
+    const notes = [523.25, 659.25, 783.99, 1046.5]
     notes.forEach((f, i) => {
       const start = now + i * 0.08
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = 'square'
+      osc.type = 'triangle'
       osc.frequency.setValueAtTime(f, start)
-      gain.gain.setValueAtTime(0.12, start)
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28)
+      gain.gain.setValueAtTime(0.16, start)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.3)
       osc.connect(gain).connect(ctx.destination)
       osc.start(start)
-      osc.stop(start + 0.3)
+      osc.stop(start + 0.32)
     })
     return
   }
 
   if (name === 'lose') {
-    const notes = [220, 196, 174.61, 146.83]
+    const notes = [220, 196, 174.61]
     notes.forEach((f, i) => {
-      const start = now + i * 0.11
+      const start = now + i * 0.12
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = 'square'
+      osc.type = 'triangle'
       osc.frequency.setValueAtTime(f, start)
-      gain.gain.setValueAtTime(0.11, start)
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22)
+      gain.gain.setValueAtTime(0.14, start)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24)
       osc.connect(gain).connect(ctx.destination)
       osc.start(start)
-      osc.stop(start + 0.24)
+      osc.stop(start + 0.26)
     })
   }
 }
 
 export function stopVoice(): void {
-  if (currentAudio) {
-    currentAudio.pause()
-    currentAudio = null
+  if (currentVoice) {
+    currentVoice.pause()
+    currentVoice = null
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel()
   }
+  duckBgm(false)
 }
 
-export function speakLine(text: string, voiceUrl?: string, useLiveTts = false): void {
+export function speakLine(text: string, useLiveTts = false): void {
   if (isMuted || !text.trim()) return
   stopVoice()
-
-  if (voiceUrl) {
-    const audio = new Audio(voiceUrl)
-    currentAudio = audio
-    audio.play().catch(() => speakBrowser(text))
-    return
-  }
+  duckBgm(true)
 
   if (useLiveTts) {
     void speakViaWorkerTts(text)
@@ -271,8 +269,11 @@ async function speakViaWorkerTts(text: string): Promise<void> {
     const blob = await res.blob()
     const url = URL.createObjectURL(blob)
     const audio = new Audio(url)
-    currentAudio = audio
-    audio.onended = () => URL.revokeObjectURL(url)
+    currentVoice = audio
+    audio.onended = () => {
+      URL.revokeObjectURL(url)
+      duckBgm(false)
+    }
     await audio.play()
   } catch {
     speakBrowser(text)
@@ -280,10 +281,15 @@ async function speakViaWorkerTts(text: string): Promise<void> {
 }
 
 function speakBrowser(text: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    duckBgm(false)
+    return
+  }
   const utter = new SpeechSynthesisUtterance(text)
-  utter.rate = 1.12
-  utter.pitch = 0.92
+  utter.rate = 1.1
+  utter.pitch = 0.95
+  utter.onend = () => duckBgm(false)
+  utter.onerror = () => duckBgm(false)
   const voices = window.speechSynthesis.getVoices()
   const preferred = voices.find((v) => v.lang.startsWith('en') && !v.name.includes('Zira'))
   if (preferred) utter.voice = preferred

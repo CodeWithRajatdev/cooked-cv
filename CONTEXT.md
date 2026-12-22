@@ -1,60 +1,44 @@
-# CONTEXT.md — Cooked CV
+# CONTEXT.md — ProDucktive HQ (`producktive.in`)
 
 ## One-liner
 
-A 90-second CV boss fight: an AI recruiter roasts your resume out loud, and you fight back by playing proof-of-work cards from your daily build log. Pick the right proof, the bullet rewrites itself. Pick fluff, you get roasted harder.
+A cozy pastel pixel/vector Duck Agent Office game where 5 duck stations process your daily streaks and Notion logs, roast weak fluff out loud with memes, match relevant proof to your target role in parallel, and print out a tailored Markdown resume reward.
 
 ## Real problem (for the judges)
 
-What we learn and build every day ends up scattered across Notion and notes apps. When it's time to apply, the resume falls back on buzzwords ("passionate", "scalable") instead of the specific proof we already have, and it gets rejected.
+Builders learn, code, and ship work every day, but their proof stays scattered across Notion notes and daily trackers. When it's time to apply for roles, you forget what you actually built and fall back on vague, buzzword-heavy resumes.
 
-## Core loop (MVP)
+## The 5 Duck Stations
 
-1. **Pick a boss**: Fintech Backend / AI Startup / Big Tech SWE.
-2. **Load a CV**: "Play Demo CV" (default) or paste CV text.
-3. **Boss turn**: reads one weak bullet aloud (voice + subtitle + meme + SFX), hits Hireability HP.
-4. **Player turn**: pick 1 of 6–8 proof cards from the build log (relevant / mismatched / fluff). Streak multiplier scales damage.
-   - Relevant → CRITICAL HIT, bullet rewrites on screen.
-   - Mismatched or fluff → counter-roast, HP loss.
-5. **End**: HP 0 → rejection email screen. Boss HP 0 → "Fine. Shortlist." + rewritten CV to copy / download as Markdown.
+| Station | Duck Agent | Feature |
+| :--- | :--- | :--- |
+| **Inbox Desk** | **Sync Duck** | Notion / daily log import & 1-click "Load Demo Grind" |
+| **Streak Desk** | **Grind Duck** | Daily streak combo meter; naps with 🤡 bubble on fluff |
+| **3 Research Pods** | **Match Squad Ducks** | Parallel role-matching pods (*Fintech Backend*, *AI Startup*, *Non-Tech / Biz*, *Big Tech SWE*) |
+| **Corner Desk** | **Roast Boss Duck** | Patrols the office, drops memes, roasts weak fluff aloud via TTS |
+| **Printer Corner** | **Forge Duck** | Prints the tailored `.md` resume reward when proof hits target score |
 
-## In scope / cut
+## Core loop
 
-| Keep | Cut (only revisit if core ships before 4:00 PM) |
-| :--- | :--- |
-| Demo CV + paste CV text | PDF upload |
-| Demo "Notion dump" + paste bullet list | Notion OAuth / CSV parser |
-| Streak as a damage multiplier | Daily habit dashboard |
-| 1 LLM call per fight (strict JSON) | Multi-agent pipelines, chat |
-| Server TTS with browser `speechSynthesis` fallback | Realtime WebRTC voice |
+1. **Wake up the office:** Click **Load Demo Grind** (default) or paste your own CV + Notion logs, and pick a **Target Role**.
+2. **Route the receipts:** Click proof cards (or press `1`–`7`) to send them to the 3 parallel Match Squad pods before Roast Boss Duck's impatience fills.
+   - **Strong match:** Green sparks, quack/crit SFX, streak combo +1, bullet queued for Forge Duck.
+   - **Weak fluff:** Grind Duck naps (`SLACKING` + 🤡), gentle screen shake, meme card, live voice roast.
+3. **Click any Duck:** Opens a clean Inspector Card with its live state (`IDLE`, `WALKING`, `WORKING`, `HANDOFF`, `SLACKING`), scanned log, and roast line.
+4. **Win reward:** Forge Duck's pixel printer outputs the downloadable `.md` tailored resume.
 
 ## Stack
 
-Vite 8 + React 19 + TypeScript, served by one Cloudflare Worker (`@cloudflare/vite-plugin` pinned to v1, reads `wrangler.jsonc`). Workers AI via the `AI` binding (Llama 3.3 70B for roasts, Deepgram Aura for voice). Lint: oxlint. Details: `docs/adr/0001-intelligence-stack.md`.
-
-Commands: `npm run dev`, `npm run build`, `npm run lint`, `npx wrangler types` (after editing `wrangler.jsonc`), `npx wrangler deploy`.
-
-Dev needs `npx wrangler login` once: the AI binding always runs on Cloudflare, even locally.
+Vite 8 + React 19 + TypeScript, served by one Cloudflare Worker (`@cloudflare/vite-plugin` v1, `wrangler.jsonc`).
+Workers AI via `env.AI`: Llama 3.3 70B (`/api/roast`) + Deepgram Aura-1 (`/api/tts`), with zero-network Demo Mode + browser `speechSynthesis` fallback and 3 bundled MP3 soundtracks (`bgm-lofi.mp3`, `bgm-rush.mp3`, `bgm-funk.mp3`).
 
 ## File map
 
 | Path | What |
 | :--- | :--- |
-| `src/` | React app (UI only) |
-| `worker/index.ts` | Worker: `/api/*` routes, the only place that calls AI |
-| `public/assets/` | memes, sfx, pre-rendered demo voice |
-| `wrangler.jsonc` | Worker config + AI binding |
-| `worker-configuration.d.ts` | Generated `Env` types (don't edit) |
-
-## Timeline (IST)
-
-| Time | Milestone |
-| :--- | :--- |
-| 12:45–1:15 | Scaffold, repo public, assets folder, demo data JSON |
-| 1:15–2:45 | Fight loop fully playable on demo data (no AI) |
-| 2:45–3:45 | Live AI path: paste CV → JSON roast → TTS |
-| 3:45–4:30 | Juice: SFX, shake, memes, end screens, Markdown export |
-| 4:30 | **Feature freeze** |
-| 4:30–5:15 | Deploy, playtest on a second device, fix bugs |
-| 5:15–5:45 | Record 60–90s video |
-| 5:45–6:00 | Devpost submit |
+| `src/game/` | Pure office engine (`engine.ts`), contracts (`types.ts`), 4-role demo data (`demoData.ts`), Jukebox + SFX (`audio.ts`) |
+| `src/components/` | `OfficeFloor.tsx`, `InspectorCard.tsx`, `MemePopup.tsx`, `OrigamiLoader.tsx` |
+| `worker/index.ts` | Cloudflare Worker: `/api/roast` (Llama 3.3 70B) + `/api/tts` (Deepgram Aura-1) |
+| `public/assets/ducks/` | 5 vector Duck Agent SVGs |
+| `public/assets/audio/` | 3 bundled office MP3 soundtracks (`bgm-lofi.mp3`, `bgm-rush.mp3`, `bgm-funk.mp3`) |
+| `public/assets/memes/` | Bundled pixel-art meme reaction cards |
