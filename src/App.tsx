@@ -1,122 +1,143 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useState } from 'react'
+import { BattleScreen } from './components/BattleScreen'
+import { EndScreen } from './components/EndScreen'
+import { SetupScreen } from './components/SetupScreen'
+import { getMuted, playSfx, setMuted, speakLine, stopVoice, unlockAudio } from './game/audio'
+import { BOSSES, DEMO_PAYLOADS } from './game/demoData'
+import { createFight, getActiveBullet, playCard } from './game/engine'
+import type { BossId, FightState, RoastPayload } from './game/types'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [selectedBoss, setSelectedBoss] = useState<BossId>('fintech')
+  const [fight, setFight] = useState<FightState | null>(null)
+  const [muted, setMutedState] = useState(getMuted())
+  const [isLoading, setIsLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [shakeKey, setShakeKey] = useState(0)
+  const [critKey, setCritKey] = useState(0)
+
+  function toggleMute() {
+    const next = !muted
+    setMuted(next)
+    setMutedState(next)
+  }
+
+  function startWithPayload(payload: RoastPayload) {
+    unlockAudio()
+    const fresh = createFight(payload)
+    setFight(fresh)
+    setErrorMsg(null)
+    playSfx('boom')
+    const firstBullet = getActiveBullet(fresh)
+    const line = firstBullet ? firstBullet.roast : BOSSES[payload.bossId].openingLine
+    speakLine(line, firstBullet?.voiceUrl)
+  }
+
+  function handleStartDemo() {
+    startWithPayload(DEMO_PAYLOADS[selectedBoss])
+  }
+
+  async function handleStartCustom(cvText: string, notionLog: string) {
+    unlockAudio()
+    setIsLoading(true)
+    setErrorMsg(null)
+    try {
+      const res = await fetch('/api/roast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bossId: selectedBoss, cvText, notionLog }),
+      })
+      if (!res.ok) throw new Error(`Roast API returned ${res.status}`)
+      const payload = (await res.json()) as RoastPayload
+      startWithPayload(payload)
+    } catch {
+      setErrorMsg('Live AI roast unavailable right now — loaded the offline demo fight instead.')
+      startWithPayload(DEMO_PAYLOADS[selectedBoss])
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handlePlayCard = useCallback((cardId: string) => {
+    setFight((prev) => {
+      if (!prev || prev.status !== 'playing') return prev
+      const next = playCard(prev, cardId)
+      const outcome = next.lastOutcome
+      if (!outcome) return next
+
+      if (outcome.verdict === 'crit') {
+        playSfx('crit')
+        setCritKey((k) => k + 1)
+      } else if (outcome.verdict === 'backfire') {
+        playSfx('trombone')
+        setShakeKey((k) => k + 1)
+      } else {
+        playSfx('click')
+      }
+
+      if (next.status === 'won') {
+        playSfx('win')
+        speakLine(BOSSES[next.payload.bossId].winLine)
+      } else if (next.status === 'lost') {
+        playSfx('lose')
+        speakLine(BOSSES[next.payload.bossId].loseLine)
+      } else {
+        speakLine(outcome.line)
+      }
+      return next
+    })
+  }, [])
+
+  function handleRematch() {
+    if (!fight) return
+    startWithPayload(fight.payload)
+  }
+
+  function handleQuit() {
+    stopVoice()
+    setFight(null)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-root">
+      <button
+        type="button"
+        className="mute-fab"
+        onClick={toggleMute}
+        aria-pressed={muted}
+        aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+      >
+        {muted ? '🔇 MUTED' : '🔊 SOUND ON'}
+      </button>
 
-      <div className="ticks"></div>
+      {!fight && (
+        <SetupScreen
+          selectedBoss={selectedBoss}
+          onSelectBoss={(id) => {
+            playSfx('click')
+            setSelectedBoss(id)
+          }}
+          onStartDemo={handleStartDemo}
+          onStartCustom={handleStartCustom}
+          isLoading={isLoading}
+          errorMsg={errorMsg}
+        />
+      )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {fight && fight.status === 'playing' && (
+        <BattleScreen
+          state={fight}
+          onPlayCard={handlePlayCard}
+          onReplayVoice={(line) => speakLine(line)}
+          onQuit={handleQuit}
+          shakeKey={shakeKey}
+          critKey={critKey}
+        />
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {fight && fight.status !== 'playing' && (
+        <EndScreen state={fight} onRematch={handleRematch} onBackToMenu={handleQuit} />
+      )}
+    </div>
   )
 }
-
-export default App

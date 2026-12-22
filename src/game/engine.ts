@@ -1,0 +1,164 @@
+import { BOSSES } from './demoData'
+import type { FightState, ProofCard, RoastPayload, TurnOutcome, WeakBullet } from './types'
+
+const MAX_PLAYER_HP = 100
+const START_PLAYER_HP = 65
+const MAX_BOSS_HP = 100
+const MAX_PATIENCE = 5
+
+export function createFight(payload: RoastPayload): FightState {
+  return {
+    payload,
+    status: 'playing',
+    playerHp: START_PLAYER_HP,
+    maxPlayerHp: MAX_PLAYER_HP,
+    bossHp: MAX_BOSS_HP,
+    maxBossHp: MAX_BOSS_HP,
+    patience: MAX_PATIENCE,
+    maxPatience: MAX_PATIENCE,
+    combo: 1,
+    activeBulletIndex: 0,
+    fixedBullets: {},
+    usedCardIds: [],
+    lastOutcome: null,
+    log: [],
+  }
+}
+
+export function getActiveBullet(state: FightState): WeakBullet | null {
+  return state.payload.weakBullets[state.activeBulletIndex] ?? null
+}
+
+function getStreakMultiplier(combo: number, streakDays: number): number {
+  const comboBoost = 1 + (combo - 1) * 0.15
+  const streakBoost = streakDays >= 10 ? 1.15 : streakDays >= 5 ? 1.08 : 1
+  return Number((comboBoost * streakBoost).toFixed(2))
+}
+
+function findNextUnfixedIndex(bullets: WeakBullet[], fixed: Record<string, string>, current: number): number {
+  for (let i = 1; i <= bullets.length; i++) {
+    const idx = (current + i) % bullets.length
+    if (!fixed[bullets[idx].id]) return idx
+  }
+  return current
+}
+
+export function playCard(state: FightState, cardId: string): FightState {
+  if (state.status !== 'playing') return state
+  if (state.usedCardIds.includes(cardId)) return state
+
+  const card = state.payload.cards.find((c) => c.id === cardId)
+  const bullet = getActiveBullet(state)
+  if (!card || !bullet) return state
+
+  const outcome = resolveCardPlay(card, bullet, state.combo)
+  const nextBossHp = Math.max(0, state.bossHp - outcome.bossDamage)
+  const nextPlayerHp = Math.min(
+    state.maxPlayerHp,
+    Math.max(0, state.playerHp - outcome.playerDamage + outcome.playerHeal),
+  )
+  const nextPatience = Math.max(0, state.patience - 1)
+  const nextFixed = { ...state.fixedBullets }
+  if (outcome.rewrittenBullet) {
+    nextFixed[bullet.id] = outcome.rewrittenBullet
+  }
+
+  const allFixed = state.payload.weakBullets.every((b) => Boolean(nextFixed[b.id]))
+  const nextStatus =
+    nextBossHp <= 0 || allFixed
+      ? 'won'
+      : nextPlayerHp <= 0 || nextPatience <= 0
+        ? 'lost'
+        : 'playing'
+
+  const nextBulletIndex =
+    nextStatus === 'playing'
+      ? findNextUnfixedIndex(state.payload.weakBullets, nextFixed, state.activeBulletIndex)
+      : state.activeBulletIndex
+
+  return {
+    ...state,
+    status: nextStatus,
+    playerHp: nextPlayerHp,
+    bossHp: nextStatus === 'won' ? 0 : nextBossHp,
+    patience: nextPatience,
+    combo: outcome.comboAfter,
+    activeBulletIndex: nextBulletIndex,
+    fixedBullets: nextFixed,
+    usedCardIds: [...state.usedCardIds, cardId],
+    lastOutcome: outcome,
+    log: [...state.log, outcome],
+  }
+}
+
+function resolveCardPlay(card: ProofCard, bullet: WeakBullet, combo: number): TurnOutcome {
+  const isDirectCounter = card.countersBulletId === bullet.id
+  const isStrongMatch = isDirectCounter || card.fitScore >= 75
+
+  if (isStrongMatch) {
+    const mult = getStreakMultiplier(combo, card.streakDays)
+    const rawDamage = isDirectCounter ? card.damageToBoss : Math.round(card.damageToBoss * 0.85)
+    const bossDamage = Math.max(15, Math.round(rawDamage * mult))
+    return {
+      verdict: 'crit',
+      cardTitle: card.title,
+      bulletId: bullet.id,
+      bossDamage,
+      playerDamage: 0,
+      playerHeal: 10,
+      comboAfter: combo + 1,
+      line: card.counterRoast,
+      memeTag: card.memeTag,
+      rewrittenBullet: card.rewrittenBullet || card.title,
+    }
+  }
+
+  if (card.fitScore >= 45) {
+    return {
+      verdict: 'hit',
+      cardTitle: card.title,
+      bulletId: bullet.id,
+      bossDamage: Math.max(10, card.damageToBoss),
+      playerDamage: 0,
+      playerHeal: 3,
+      comboAfter: combo,
+      line: card.counterRoast,
+      memeTag: card.memeTag,
+      rewrittenBullet: null,
+    }
+  }
+
+  return {
+    verdict: 'backfire',
+    cardTitle: card.title,
+    bulletId: bullet.id,
+    bossDamage: 0,
+    playerDamage: Math.max(18, card.backfireDamage || bullet.damage),
+    playerHeal: 0,
+    comboAfter: 1,
+    line: card.counterRoast,
+    memeTag: card.memeTag,
+    rewrittenBullet: null,
+  }
+}
+
+export function compileUpgradedCv(state: FightState): string {
+  const boss = BOSSES[state.payload.bossId]
+  const lines: string[] = [
+    `# ${state.payload.candidateName} — Tailored for ${boss.role} (${boss.company})`,
+    '',
+    '## Proof-Backed Experience',
+  ]
+
+  for (const bullet of state.payload.weakBullets) {
+    const fixed = state.fixedBullets[bullet.id]
+    if (fixed) {
+      lines.push(`- ${fixed}`)
+    } else {
+      lines.push(`- [NEEDS PROOF] ${bullet.original}`)
+    }
+  }
+
+  lines.push('', '---', 'Generated by Cooked CV (Proof of Work: The Roast Arena)')
+  return lines.join('\n')
+}
