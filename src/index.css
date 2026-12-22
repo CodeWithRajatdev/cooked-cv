@@ -117,6 +117,29 @@ img {
   animation-delay: -9s;
 }
 
+.sky-cube {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(135deg, #3b82f6 50%, #1d4ed8 50%);
+  opacity: 0.72;
+  animation: cube-drift 20s linear infinite;
+}
+
+.cube-1 {
+  top: 38%;
+  right: 6%;
+  animation-delay: -2s;
+}
+
+.cube-2 {
+  top: 52%;
+  right: 11%;
+  width: 16px;
+  height: 16px;
+  animation-delay: -11s;
+}
+
 .sky-water {
   position: absolute;
   left: 0;
@@ -1172,6 +1195,30 @@ img {
   animation: world-enter 320ms var(--ease-snappy);
 }
 
+/* Interland-inspired choreographed opening sequence */
+.intro-wordmark {
+  animation: intro-drop-fade 450ms var(--ease-snappy) both;
+}
+
+.intro-island {
+  animation: intro-island-zoom 850ms var(--ease-snappy) 80ms both;
+}
+
+.intro-boss-drop {
+  animation: intro-boss-land 520ms var(--ease-pop) 380ms both;
+}
+
+.intro-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  animation: intro-copy-slide 480ms var(--ease-snappy) 420ms both;
+}
+
+.intro-controls {
+  animation: intro-controls-pop 420ms var(--ease-snappy) 620ms both;
+}
+
 .crit-flash {
   position: fixed;
   inset: 0;
@@ -1237,6 +1284,83 @@ img {
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes intro-drop-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes intro-island-zoom {
+  from {
+    opacity: 0;
+    transform: translateY(34px) scale(0.56);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes intro-boss-land {
+  0% {
+    opacity: 0;
+    transform: translateY(-58px) scale(0.8);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(5px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes intro-copy-slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes intro-controls-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cube-drift {
+  0% {
+    transform: translateY(0) rotate(12deg);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(-18px) rotate(32deg);
+  }
+  100% {
+    transform: translateY(6px) rotate(52deg);
+    opacity: 0;
   }
 }
 
@@ -1359,9 +1483,15 @@ img {
   .island-float,
   .wind-ribbon,
   .sky-speck,
+  .sky-cube,
   .origami-tumble,
   .shadow-pulse,
   .world-enter,
+  .intro-wordmark,
+  .intro-island,
+  .intro-boss-drop,
+  .intro-copy,
+  .intro-controls,
   .do-shake,
   .crit-flash,
   .anim-lunge-right,

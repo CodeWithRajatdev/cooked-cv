@@ -59,7 +59,7 @@ export function SetupScreen({
     <main className="interland-setup">
       {isLoading && <OrigamiLoader label="Recruiter is roasting your CV..." />}
 
-      <header className="top-wordmark">
+      <header className="top-wordmark intro-wordmark">
         <span className="wordmark-sub">LARPATHON PRESENTS</span>
         <h1 className="wordmark-main">COOKED CV</h1>
       </header>
@@ -68,7 +68,7 @@ export function SetupScreen({
       <section className="world-carousel" aria-label="Select recruiter island">
         <button
           type="button"
-          className="circle-nav nav-left"
+          className="circle-nav nav-left intro-controls"
           onClick={() => cycleBoss(-1)}
           aria-label="Previous boss island"
         >
@@ -77,27 +77,31 @@ export function SetupScreen({
 
         <div key={selectedBoss} className="world-split world-enter">
           <div className="world-left">
-            <div className="island-stage island-float">
-              <div className="island-boss-perch">
-                <img src={boss.portraitUrl} alt={boss.name} className="island-boss-sprite" />
-                <span className="island-boss-tag">{boss.archetype}</span>
+            <div className="island-stage intro-island">
+              <div className="island-float">
+                <div className="island-boss-perch intro-boss-drop">
+                  <img src={boss.portraitUrl} alt={boss.name} className="island-boss-sprite" />
+                  <span className="island-boss-tag">{boss.archetype}</span>
+                </div>
+                <FloatingIsland bossId={selectedBoss} />
               </div>
-              <FloatingIsland bossId={selectedBoss} />
             </div>
           </div>
 
           <div className="world-right">
-            <div className="zone-kicker">
-              ISLAND {bossIndex + 1} / {BOSS_LIST.length} · {boss.company.toUpperCase()}
+            <div className="intro-copy">
+              <div className="zone-kicker">
+                ISLAND {bossIndex + 1} / {BOSS_LIST.length} · {boss.company.toUpperCase()}
+              </div>
+              <h2 className="zone-title">{ISLAND_NAMES[selectedBoss]}</h2>
+              <p className="zone-boss-name">
+                Boss: <strong>{boss.name}</strong> ({boss.role})
+              </p>
+              <p className="zone-tagline">{boss.tagline}</p>
             </div>
-            <h2 className="zone-title">{ISLAND_NAMES[selectedBoss]}</h2>
-            <p className="zone-boss-name">
-              Boss: <strong>{boss.name}</strong> ({boss.role})
-            </p>
-            <p className="zone-tagline">{boss.tagline}</p>
 
             {/* Playable Fighter Strip (Tech & Non-Tech) */}
-            <div className="fighter-strip" role="group" aria-label="Choose your fighter">
+            <div className="fighter-strip intro-controls" role="group" aria-label="Choose your fighter">
               <div className="fighter-strip-label">
                 YOUR FIGHTER: <strong>{avatar.name}</strong> ({avatar.field})
               </div>
@@ -125,7 +129,7 @@ export function SetupScreen({
               </div>
             </div>
 
-            <div className="cta-row">
+            <div className="cta-row intro-controls">
               <button
                 type="button"
                 className="btn-flat btn-zone"
@@ -145,7 +149,7 @@ export function SetupScreen({
               </button>
             </div>
 
-            <div className="pagination-dots" role="tablist" aria-label="Boss islands">
+            <div className="pagination-dots intro-controls" role="tablist" aria-label="Boss islands">
               {BOSS_LIST.map((id, i) => (
                 <button
                   key={id}
@@ -165,7 +169,7 @@ export function SetupScreen({
 
         <button
           type="button"
-          className="circle-nav nav-right"
+          className="circle-nav nav-right intro-controls"
           onClick={() => cycleBoss(1)}
           aria-label="Next boss island"
         >

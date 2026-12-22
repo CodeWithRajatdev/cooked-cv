@@ -7,6 +7,8 @@ export function SkyBackdrop() {
       <span className="sky-speck speck-1" />
       <span className="sky-speck speck-2" />
       <span className="sky-speck speck-3" />
+      <span className="sky-cube cube-1" />
+      <span className="sky-cube cube-2" />
       <div className="sky-water" />
     </div>
   )
