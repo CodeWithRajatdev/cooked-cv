@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { BattleScreen } from './components/BattleScreen'
 import { EndScreen } from './components/EndScreen'
 import { SetupScreen } from './components/SetupScreen'
+import { SkyBackdrop } from './components/SkyBackdrop'
 import {
   getBgmMuted,
   getMuted,
@@ -72,7 +73,7 @@ export default function App() {
       const payload = (await res.json()) as RoastPayload
       startWithPayload(payload)
     } catch {
-      setErrorMsg('Live AI roast unavailable right now — loaded the offline demo fight instead.')
+      setErrorMsg('Live AI roast unavailable right now — loaded the offline demo island instead.')
       startWithPayload(DEMO_PAYLOADS[selectedBoss])
     } finally {
       setIsLoading(false)
@@ -127,24 +128,26 @@ export default function App() {
 
   return (
     <div className="app-root">
-      <div className="audio-dock">
+      <SkyBackdrop />
+
+      <div className="global-chrome">
         <button
           type="button"
-          className="mute-fab"
+          className="chrome-btn"
           onClick={toggleBgm}
           aria-pressed={bgmMuted}
-          aria-label={bgmMuted ? 'Turn retro music on' : 'Turn retro music off'}
+          aria-label={bgmMuted ? 'Turn music on' : 'Turn music off'}
         >
-          {bgmMuted ? '🎵 BGM OFF' : '🎵 8-BIT BGM'}
+          {bgmMuted ? '🎵 Music Off' : '🎵 Music On'}
         </button>
         <button
           type="button"
-          className="mute-fab"
+          className="chrome-btn"
           onClick={toggleMute}
           aria-pressed={muted}
-          aria-label={muted ? 'Unmute all audio' : 'Mute all audio'}
+          aria-label={muted ? 'Unmute audio' : 'Mute audio'}
         >
-          {muted ? '🔇 MUTED' : '🔊 SFX + VOICE'}
+          {muted ? '🔇 Muted' : '🔊 Sound On'}
         </button>
       </div>
 

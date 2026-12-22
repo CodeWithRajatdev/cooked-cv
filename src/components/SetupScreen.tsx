@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { BOSSES, DEMO_CV_TEXT, DEMO_NOTION_DUMP, PLAYER_AVATARS } from '../game/demoData'
+import { BOSSES, DEMO_CV_TEXT, DEMO_NOTION_DUMP, ISLAND_PALETTES, PLAYER_AVATARS } from '../game/demoData'
 import type { BossId, PlayerAvatarId } from '../game/types'
+import { FloatingIsland } from './FloatingIsland'
+import { OrigamiLoader } from './OrigamiLoader'
 
 interface SetupScreenProps {
   selectedAvatar: PlayerAvatarId
@@ -16,6 +18,13 @@ interface SetupScreenProps {
 const AVATAR_LIST: PlayerAvatarId[] = ['rahul', 'neha', 'aarav', 'meera']
 const BOSS_LIST: BossId[] = ['hr', 'tech', 'nontech', 'knowitall']
 
+const ISLAND_NAMES: Record<BossId, string> = {
+  hr: 'REJECTION RIVER',
+  tech: 'PRODUCTION PEAK',
+  nontech: 'SYNERGY CITADEL',
+  knowitall: 'BAR-RAISER SPIRE',
+}
+
 export function SetupScreen({
   selectedAvatar,
   selectedBoss,
@@ -30,9 +39,16 @@ export function SetupScreen({
   const [cvText, setCvText] = useState('')
   const [notionLog, setNotionLog] = useState('')
 
-  const avatar = PLAYER_AVATARS[selectedAvatar]
+  const bossIndex = BOSS_LIST.indexOf(selectedBoss)
   const boss = BOSSES[selectedBoss]
+  const avatar = PLAYER_AVATARS[selectedAvatar]
+  const palette = ISLAND_PALETTES[selectedBoss]
   const canStartCustom = cvText.trim().length >= 30 && !isLoading
+
+  function cycleBoss(delta: number) {
+    const nextIdx = (bossIndex + delta + BOSS_LIST.length) % BOSS_LIST.length
+    onSelectBoss(BOSS_LIST[nextIdx])
+  }
 
   function handleLoadSample() {
     setCvText(DEMO_CV_TEXT)
@@ -40,164 +56,175 @@ export function SetupScreen({
   }
 
   return (
-    <main className="setup-shell">
-      <header className="setup-header">
-        <div className="kicker">LARPATHON // VOXEL CV BOSS FIGHT</div>
-        <h1 className="title-display">
-          COOKED <span className="accent-red">CV</span>
-        </h1>
-        <p className="subtitle">
-          Pick your fighter (Tech or Non-Tech) and face an Indian recruiter boss in the voxel arena. Fight off live
-          voice roasts using real proof from your daily build log.
-        </p>
+    <main className="interland-setup">
+      {isLoading && <OrigamiLoader label="Recruiter is roasting your CV..." />}
+
+      <header className="top-wordmark">
+        <span className="wordmark-sub">LARPATHON PRESENTS</span>
+        <h1 className="wordmark-main">COOKED CV</h1>
       </header>
 
-      <section className="character-sheet" aria-label="Character sheet roster">
-        <div className="tier-row">
-          <div className="tier-label tier-s">
-            <span>YOU</span>
-            <small>FIGHTER</small>
-          </div>
-          <div className="roster-grid">
-            {AVATAR_LIST.map((id) => {
-              const p = PLAYER_AVATARS[id]
-              const active = id === selectedAvatar
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className={`roster-card ${active ? 'is-selected' : ''}`}
-                  onClick={() => onSelectAvatar(id)}
-                  aria-pressed={active}
-                >
-                  <img src={p.portraitUrl} alt={p.name} className="pixel-portrait" />
-                  <div className="roster-info">
-                    <div className="roster-name">{p.name}</div>
-                    <div className="roster-sub">
-                      <span className={`field-pill ${p.category === 'Tech' ? 'pill-tech' : 'pill-nontech'}`}>
-                        {p.category}
-                      </span>{' '}
-                      {p.field}
-                    </div>
-                    <p className="roster-perk">{p.perk}</p>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+      {/* Interland World-Select Split Carousel */}
+      <section className="world-carousel" aria-label="Select recruiter island">
+        <button
+          type="button"
+          className="circle-nav nav-left"
+          onClick={() => cycleBoss(-1)}
+          aria-label="Previous boss island"
+        >
+          ‹
+        </button>
 
-        <div className="tier-row">
-          <div className="tier-label tier-boss">
-            <span>BOSS</span>
-            <small>ROASTER</small>
-          </div>
-          <div className="roster-grid">
-            {BOSS_LIST.map((id) => {
-              const b = BOSSES[id]
-              const active = id === selectedBoss
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className={`roster-card boss-card ${active ? 'is-selected-boss' : ''}`}
-                  onClick={() => onSelectBoss(id)}
-                  aria-pressed={active}
-                >
-                  <img src={b.portraitUrl} alt={b.name} className="pixel-portrait" />
-                  <div className="roster-info">
-                    <div className="roster-name">{b.name}</div>
-                    <div className="roster-sub">
-                      <span className="field-pill pill-boss">{b.archetype}</span> {b.company}
-                    </div>
-                    <p className="roster-perk">{b.tagline}</p>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="setup-actions">
-        <div className="matchup-strip">
-          <span>
-            MATCHUP: <strong className="accent-green">{avatar.name}</strong> vs{' '}
-            <strong className="accent-red">{boss.name}</strong>
-          </span>
-        </div>
-
-        <div className="cta-row">
-          <button type="button" className="btn btn-primary" onClick={onStartDemo} disabled={isLoading}>
-            ENTER VOXEL ARENA (DEMO) →
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setShowCustom((v) => !v)}
-            aria-expanded={showCustom}
-          >
-            {showCustom ? 'HIDE CUSTOM CV' : 'PASTE MY OWN CV + NOTION LOG'}
-          </button>
-        </div>
-
-        <p className="hint-line">
-          Retro 8-bit BGM & voice start on click. Press hotbar keys <kbd>1</kbd>–<kbd>7</kbd> during the fight to play
-          proof cards fast.
-        </p>
-
-        {errorMsg && (
-          <div className="error-banner" role="alert">
-            {errorMsg}
-          </div>
-        )}
-
-        {showCustom && (
-          <div className="custom-panel">
-            <div className="custom-panel-head">
-              <span>PASTE YOUR RESUME & DAILY LOG (ANY TECH OR NON-TECH FIELD)</span>
-              <button type="button" className="btn-link" onClick={handleLoadSample}>
-                Load Sample Dump
-              </button>
+        <div key={selectedBoss} className="world-split world-enter">
+          <div className="world-left">
+            <div className="island-stage island-float">
+              <div className="island-boss-perch">
+                <img src={boss.portraitUrl} alt={boss.name} className="island-boss-sprite" />
+                <span className="island-boss-tag">{boss.archetype}</span>
+              </div>
+              <FloatingIsland bossId={selectedBoss} />
             </div>
-            <div className="custom-grid">
-              <label className="field">
-                <span>Your CV text (bullets or summary)</span>
-                <textarea
-                  rows={5}
-                  value={cvText}
-                  onChange={(e) => setCvText(e.target.value)}
-                  placeholder="Paste your resume bullets here..."
-                  maxLength={6000}
-                />
-              </label>
-              <label className="field">
-                <span>Notion / Daily Streak Log (one build or win per line)</span>
-                <textarea
-                  rows={5}
-                  value={notionLog}
-                  onChange={(e) => setNotionLog(e.target.value)}
-                  placeholder="[7d streak] Saved ₹12L/yr in vendor costs or cut API p95 by 60%..."
-                  maxLength={4000}
-                />
-              </label>
+          </div>
+
+          <div className="world-right">
+            <div className="zone-kicker">
+              ISLAND {bossIndex + 1} / {BOSS_LIST.length} · {boss.company.toUpperCase()}
             </div>
-            <div className="custom-footer">
-              <span className="hint-line">
-                {cvText.trim().length < 30 ? 'Paste at least 30 characters of CV text to start.' : 'Ready to roast.'}
-              </span>
+            <h2 className="zone-title">{ISLAND_NAMES[selectedBoss]}</h2>
+            <p className="zone-boss-name">
+              Boss: <strong>{boss.name}</strong> ({boss.role})
+            </p>
+            <p className="zone-tagline">{boss.tagline}</p>
+
+            {/* Playable Fighter Strip (Tech & Non-Tech) */}
+            <div className="fighter-strip" role="group" aria-label="Choose your fighter">
+              <div className="fighter-strip-label">
+                YOUR FIGHTER: <strong>{avatar.name}</strong> ({avatar.field})
+              </div>
+              <div className="fighter-pills">
+                {AVATAR_LIST.map((id) => {
+                  const p = PLAYER_AVATARS[id]
+                  const active = id === selectedAvatar
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`fighter-chip ${active ? 'is-active' : ''}`}
+                      onClick={() => onSelectAvatar(id)}
+                      aria-pressed={active}
+                      title={`${p.name} — ${p.field}`}
+                    >
+                      <img src={p.portraitUrl} alt={p.name} className="chip-portrait" />
+                      <span className="chip-meta">
+                        <strong>{p.name.split(' ')[0]}</strong>
+                        <small>{p.category}</small>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="cta-row">
               <button
                 type="button"
-                className="btn btn-primary"
-                disabled={!canStartCustom}
-                onClick={() => onStartCustom(cvText, notionLog)}
+                className="btn-flat btn-zone"
+                style={{ backgroundColor: palette.cta }}
+                onClick={onStartDemo}
+                disabled={isLoading}
               >
-                {isLoading ? 'RECRUITER IS READING YOUR CV...' : 'ROAST MY CV LIVE →'}
+                PLAY DEMO
+              </button>
+              <button
+                type="button"
+                className="btn-flat btn-white"
+                onClick={() => setShowCustom((v) => !v)}
+                aria-expanded={showCustom}
+              >
+                {showCustom ? 'HIDE CUSTOM CV' : 'PASTE MY CV'}
               </button>
             </div>
+
+            <div className="pagination-dots" role="tablist" aria-label="Boss islands">
+              {BOSS_LIST.map((id, i) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={id === selectedBoss}
+                  aria-label={`${ISLAND_NAMES[id]} — ${BOSSES[id].name}`}
+                  className={`page-dot ${id === selectedBoss ? 'is-current' : ''}`}
+                  onClick={() => onSelectBoss(id)}
+                >
+                  <span className="sr-only">{i + 1}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        )}
+        </div>
+
+        <button
+          type="button"
+          className="circle-nav nav-right"
+          onClick={() => cycleBoss(1)}
+          aria-label="Next boss island"
+        >
+          ›
+        </button>
       </section>
+
+      {errorMsg && (
+        <div className="scrim-alert" role="alert">
+          {errorMsg}
+        </div>
+      )}
+
+      {showCustom && (
+        <section className="scrim-panel custom-drawer">
+          <div className="scrim-head">
+            <span>PASTE YOUR RESUME & NOTION / STREAK LOG (TECH OR NON-TECH)</span>
+            <button type="button" className="btn-text-white" onClick={handleLoadSample}>
+              Load Sample Dump
+            </button>
+          </div>
+          <div className="custom-grid">
+            <label className="field-light">
+              <span>Your CV text</span>
+              <textarea
+                rows={5}
+                value={cvText}
+                onChange={(e) => setCvText(e.target.value)}
+                placeholder="Paste your resume bullets here..."
+                maxLength={6000}
+              />
+            </label>
+            <label className="field-light">
+              <span>Notion / Daily Streak Log (one build or win per line)</span>
+              <textarea
+                rows={5}
+                value={notionLog}
+                onChange={(e) => setNotionLog(e.target.value)}
+                placeholder="[7d streak] Saved ₹12L/yr in vendor costs or cut API p95 by 60%..."
+                maxLength={4000}
+              />
+            </label>
+          </div>
+          <div className="custom-footer">
+            <span className="scrim-hint">
+              {cvText.trim().length < 30 ? 'Paste at least 30 characters of CV text.' : 'Ready for live AI roast.'}
+            </span>
+            <button
+              type="button"
+              className="btn-flat btn-zone"
+              style={{ backgroundColor: palette.cta }}
+              disabled={!canStartCustom}
+              onClick={() => onStartCustom(cvText, notionLog)}
+            >
+              ROAST MY CV LIVE
+            </button>
+          </div>
+        </section>
+      )}
     </main>
   )
 }

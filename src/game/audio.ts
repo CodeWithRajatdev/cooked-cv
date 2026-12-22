@@ -4,6 +4,7 @@ let audioCtx: AudioContext | null = null
 let isMuted = false
 let isBgmMuted = false
 let currentAudio: HTMLAudioElement | null = null
+let bgmAudio: HTMLAudioElement | null = null
 let bgmTimer: number | null = null
 let bgmStep = 0
 
@@ -60,6 +61,21 @@ export function unlockAudio(): void {
 }
 
 export function startBgm(): void {
+  if (isMuted || isBgmMuted || typeof window === 'undefined') return
+  if (bgmAudio || bgmTimer !== null) return
+
+  // Prefer user's FlowMusic track at public/assets/bgm.mp3; fall back cleanly to 8-bit chiptune loop
+  const track = new Audio('/assets/bgm.mp3')
+  track.loop = true
+  track.volume = 0.2
+  bgmAudio = track
+  track.play().catch(() => {
+    if (bgmAudio === track) bgmAudio = null
+    startChiptuneBgm()
+  })
+}
+
+function startChiptuneBgm(): void {
   if (isMuted || isBgmMuted || bgmTimer !== null || typeof window === 'undefined') return
   const ctx = getCtx()
   if (!ctx) return
@@ -101,6 +117,11 @@ export function startBgm(): void {
 }
 
 export function stopBgm(): void {
+  if (bgmAudio) {
+    bgmAudio.pause()
+    bgmAudio.currentTime = 0
+    bgmAudio = null
+  }
   if (bgmTimer !== null && typeof window !== 'undefined') {
     window.clearInterval(bgmTimer)
     bgmTimer = null

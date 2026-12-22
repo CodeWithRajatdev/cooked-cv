@@ -1,5 +1,49 @@
 import type { BossId, BossProfile, PlayerAvatar, PlayerAvatarId, RoastPayload } from './types'
 
+export interface IslandPalette {
+  top: string
+  left: string
+  right: string
+  beacon: string
+  spire: string
+  cta: string
+}
+
+export const ISLAND_PALETTES: Record<BossId, IslandPalette> = {
+  hr: {
+    top: '#FF5E62',
+    left: '#EA4335',
+    right: '#C5221F',
+    beacon: '#FFB800',
+    spire: '#FF8A80',
+    cta: '#EA4335',
+  },
+  tech: {
+    top: '#34D360',
+    left: '#2BB647',
+    right: '#1E8E3E',
+    beacon: '#FFB800',
+    spire: '#86EFAC',
+    cta: '#1E8E3E',
+  },
+  nontech: {
+    top: '#FFB74D',
+    left: '#FFA73B',
+    right: '#E66A2C',
+    beacon: '#FFFFFF',
+    spire: '#FFE1A8',
+    cta: '#F57C38',
+  },
+  knowitall: {
+    top: '#5E9BFF',
+    left: '#2B6CE6',
+    right: '#1A4BB8',
+    beacon: '#FFB800',
+    spire: '#B8D4FF',
+    cta: '#2B6CE6',
+  },
+}
+
 export const PLAYER_AVATARS: Record<PlayerAvatarId, PlayerAvatar> = {
   rahul: {
     id: 'rahul',

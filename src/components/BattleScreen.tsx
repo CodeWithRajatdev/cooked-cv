@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { BOSSES, PLAYER_AVATARS } from '../game/demoData'
+import { BOSSES, ISLAND_PALETTES, PLAYER_AVATARS } from '../game/demoData'
 import { getActiveBullet } from '../game/engine'
 import type { FightState, MemeTag } from '../game/types'
+import { FloatingIsland } from './FloatingIsland'
 import { MemePopup } from './MemePopup'
 
 interface BattleScreenProps {
@@ -16,7 +17,7 @@ interface BattleScreenProps {
 function renderHearts(hp: number, maxHp: number): string[] {
   const total = 5
   const filled = Math.ceil((hp / maxHp) * total)
-  return Array.from({ length: total }, (_, i) => (i < filled ? '❤️' : '🖤'))
+  return Array.from({ length: total }, (_, i) => (i < filled ? '❤️' : '🤍'))
 }
 
 export function BattleScreen({
@@ -29,6 +30,7 @@ export function BattleScreen({
 }: BattleScreenProps) {
   const boss = BOSSES[state.payload.bossId]
   const avatar = PLAYER_AVATARS[state.playerAvatarId]
+  const palette = ISLAND_PALETTES[state.payload.bossId]
   const activeBullet = getActiveBullet(state)
   const availableCards = state.payload.cards
 
@@ -63,115 +65,108 @@ export function BattleScreen({
   }, [availableCards, state.usedCardIds, onPlayCard])
 
   const bossPct = Math.round((state.bossHp / state.maxBossHp) * 100)
-  const playerPct = Math.round((state.playerHp / state.maxPlayerHp) * 100)
   const hearts = renderHearts(state.playerHp, state.maxPlayerHp)
   const lastVerdict = state.lastOutcome?.verdict
 
   return (
-    <main className={`battle-shell ${shakeKey > 0 ? 'do-shake' : ''}`} key={`shake-${shakeKey}`}>
+    <main className={`interland-battle ${shakeKey > 0 ? 'do-shake' : ''}`} key={`shake-${shakeKey}`}>
       {critKey > 0 && (
         <div key={`crit-${critKey}`} className="crit-flash" aria-hidden="true">
           CRITICAL PROOF!
         </div>
       )}
 
-      {/* Minecraft-Style Voxel Playground Arena */}
-      <section className="voxel-stage" aria-label="Voxel battle playground">
-        <div className="voxel-sky">
-          <div className="voxel-hud-top">
-            <div className="hud-unit">
-              <div className="hud-meta">
-                <span className="hud-name">{avatar.name.toUpperCase()}</span>
-                <span className={`hud-num ${playerPct <= 30 ? 'accent-red' : 'accent-green'}`}>
-                  {state.playerHp}/{state.maxPlayerHp} HP
-                </span>
-              </div>
-              <div className="hearts-row" aria-label={`Hireability ${state.playerHp} out of ${state.maxPlayerHp}`}>
-                {hearts.map((h, i) => (
-                  <span key={i} className="pixel-heart" aria-hidden="true">
-                    {h}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="hud-center">
-              <div className="patience-pill" title="Turns left before the recruiter hangs up">
-                TORCHES: {'🔥'.repeat(state.patience)}
-                {'⬛'.repeat(Math.max(0, state.maxPatience - state.patience))}
-              </div>
-              <div className="combo-pill">
-                COMBO <strong>{state.combo}x</strong>
-              </div>
-              <span className={`mode-badge ${state.payload.source === 'live' ? 'mode-live' : ''}`}>
-                {state.payload.source === 'live' ? 'LIVE AI' : 'DEMO'}
+      {/* Cardless Floating Interland HUD */}
+      <header className="floating-hud">
+        <div className="hud-score-block">
+          <span className="hud-tiny-label">{avatar.name.toUpperCase()}</span>
+          <div className="hud-big-num">{String(state.playerHp).padStart(3, '0')}</div>
+          <div className="hearts-row" aria-label={`Hireability ${state.playerHp} out of ${state.maxPlayerHp}`}>
+            {hearts.map((h, i) => (
+              <span key={i} aria-hidden="true">
+                {h}
               </span>
-              <button type="button" className="btn-link" onClick={onQuit}>
-                Exit
-              </button>
-            </div>
-
-            <div className="hud-unit">
-              <div className="hud-meta">
-                <span className="hud-name">{boss.name.toUpperCase()}</span>
-                <span className="hud-num accent-red">
-                  {state.bossHp}/{state.maxBossHp} HP
-                </span>
-              </div>
-              <div className="hp-track" role="progressbar" aria-valuenow={state.bossHp} aria-valuemax={state.maxBossHp}>
-                <div className="hp-fill hp-boss" style={{ width: `${bossPct}%` }} />
-              </div>
-            </div>
-          </div>
-
-          <div className="voxel-fighters">
-            <div
-              key={`p-${state.log.length}`}
-              className={`fighter-slot fighter-player ${lastVerdict === 'crit' ? 'anim-lunge-right' : ''} ${lastVerdict === 'backfire' ? 'anim-hurt' : ''}`}
-            >
-              <img src={avatar.portraitUrl} alt={avatar.name} className="arena-sprite" />
-              <div className="sprite-plate">{avatar.name}</div>
-            </div>
-
-            <div className="arena-center-callout">
-              {state.lastOutcome ? (
-                <div
-                  key={`dmg-${state.log.length}`}
-                  className={`floating-callout callout-${state.lastOutcome.verdict}`}
-                >
-                  {state.lastOutcome.verdict === 'crit' && `−${state.lastOutcome.bossDamage} CRIT!`}
-                  {state.lastOutcome.verdict === 'hit' && `−${state.lastOutcome.bossDamage} HIT`}
-                  {state.lastOutcome.verdict === 'backfire' && `−${state.lastOutcome.playerDamage} BACKFIRE!`}
-                </div>
-              ) : (
-                <div className="vs-badge">VS</div>
-              )}
-            </div>
-
-            <div
-              key={`b-${state.log.length}`}
-              className={`fighter-slot fighter-boss ${lastVerdict === 'crit' ? 'anim-hurt' : ''} ${lastVerdict === 'backfire' ? 'anim-lunge-left' : ''}`}
-            >
-              <img src={boss.portraitUrl} alt={boss.name} className="arena-sprite" />
-              <div className="sprite-plate plate-boss">
-                {boss.name} ({boss.archetype})
-              </div>
-            </div>
+            ))}
           </div>
         </div>
-        <div className="voxel-grass" aria-hidden="true" />
-        <div className="voxel-dirt" aria-hidden="true" />
-      </section>
 
-      <section className="arena-mid">
-        <div className="cv-column">
-          <div className="panel-head">
-            <span>
-              YOUR CV UNDER FIRE ({fixedCount}/{totalBullets} BULLETS FIXED)
+        <div className="hud-mid-anchor">
+          <div className="hud-brand-row">
+            <button type="button" className="circle-nav circle-sm" onClick={onQuit} aria-label="Exit to islands">
+              ✕
+            </button>
+            <span className="hud-wordmark">COOKED CV</span>
+            <span className={`mode-pill ${state.payload.source === 'live' ? 'is-live' : ''}`}>
+              {state.payload.source === 'live' ? 'LIVE AI' : 'DEMO'}
             </span>
-            <span className="roast-score">INITIAL SCORE: {state.payload.roastScore}/100</span>
+          </div>
+          <div className="hud-sub-stats">
+            <span>
+              TURNS: {'🔥'.repeat(state.patience)}
+              {'○'.repeat(Math.max(0, state.maxPatience - state.patience))}
+            </span>
+            <span>COMBO {state.combo}x</span>
+          </div>
+        </div>
+
+        <div className="hud-score-block hud-right">
+          <span className="hud-tiny-label">{boss.name.toUpperCase()} HP</span>
+          <div className="hud-big-num">{String(state.bossHp).padStart(3, '0')}</div>
+          <div className="boss-bar-track" role="progressbar" aria-valuenow={state.bossHp} aria-valuemax={state.maxBossHp}>
+            <div className="boss-bar-fill" style={{ width: `${bossPct}%`, backgroundColor: palette.cta }} />
+          </div>
+        </div>
+      </header>
+
+      {/* Floating Island Battleground */}
+      <section className="battle-island-arena" aria-label="Floating island battleground">
+        <div className="island-backdrop-wrap island-float">
+          <FloatingIsland bossId={state.payload.bossId} compact />
+        </div>
+
+        <div className="arena-fighters-layer">
+          <div
+            key={`p-${state.log.length}`}
+            className={`fighter-slot ${lastVerdict === 'crit' ? 'anim-lunge-right' : ''} ${lastVerdict === 'backfire' ? 'anim-hurt' : ''}`}
+          >
+            <img src={avatar.portraitUrl} alt={avatar.name} className="arena-sprite" />
+            <span className="sprite-label">{avatar.name}</span>
           </div>
 
+          <div className="arena-callout-slot">
+            {state.lastOutcome ? (
+              <div
+                key={`dmg-${state.log.length}`}
+                className={`floating-callout callout-${state.lastOutcome.verdict}`}
+              >
+                {state.lastOutcome.verdict === 'crit' && `−${state.lastOutcome.bossDamage} CRIT!`}
+                {state.lastOutcome.verdict === 'hit' && `−${state.lastOutcome.bossDamage} HIT`}
+                {state.lastOutcome.verdict === 'backfire' && `−${state.lastOutcome.playerDamage} BACKFIRE!`}
+              </div>
+            ) : (
+              <span className="vs-floating">VS</span>
+            )}
+          </div>
+
+          <div
+            key={`b-${state.log.length}`}
+            className={`fighter-slot ${lastVerdict === 'crit' ? 'anim-hurt' : ''} ${lastVerdict === 'backfire' ? 'anim-lunge-left' : ''}`}
+          >
+            <img src={boss.portraitUrl} alt={boss.name} className="arena-sprite" />
+            <span className="sprite-label label-boss">{boss.name}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Soft Translucent Cobalt Scrim: CV Bullets + Roast + Meme */}
+      <section className="battle-grid">
+        <div className="scrim-panel">
+          <div className="scrim-head">
+            <span>
+              CV UNDER FIRE ({fixedCount}/{totalBullets} FIXED)
+            </span>
+            <span>INITIAL SCORE {state.payload.roastScore}/100</span>
+          </div>
           <ul className="bullet-list">
             {state.payload.weakBullets.map((b, idx) => {
               const fixedText = state.fixedBullets[b.id]
@@ -202,17 +197,10 @@ export function BattleScreen({
         </div>
 
         <div className="boss-column">
-          <div
-            className={`roast-box ${state.lastOutcome ? `verdict-${state.lastOutcome.verdict}` : 'verdict-roast'}`}
-          >
-            <div className="roast-box-head">
-              <span>{boss.name.toUpperCase()} SAYS:</span>
-              <button
-                type="button"
-                className="btn-link"
-                onClick={() => onReplayVoice(currentLine)}
-                aria-label="Replay voice line"
-              >
+          <div className={`scrim-panel roast-card verdict-${state.lastOutcome?.verdict ?? 'roast'}`}>
+            <div className="scrim-head">
+              <span>{boss.name.toUpperCase()} SAYS</span>
+              <button type="button" className="btn-text-white" onClick={() => onReplayVoice(currentLine)}>
                 🔊 Replay
               </button>
             </div>
@@ -220,18 +208,18 @@ export function BattleScreen({
             {state.lastOutcome && (
               <div className="outcome-strip">
                 {state.lastOutcome.verdict === 'crit' && (
-                  <span className="accent-green">
-                    CRITICAL HIT! −{state.lastOutcome.bossDamage} Boss HP · +{state.lastOutcome.playerHeal} Hireability
+                  <span className="tone-good">
+                    CRITICAL HIT! −{state.lastOutcome.bossDamage} Boss HP · +{state.lastOutcome.playerHeal} HP
                   </span>
                 )}
                 {state.lastOutcome.verdict === 'hit' && (
-                  <span className="accent-yellow">
-                    GLANCING HIT (−{state.lastOutcome.bossDamage} Boss HP). Play stronger proof to rewrite the bullet.
+                  <span className="tone-warn">
+                    GLANCING HIT (−{state.lastOutcome.bossDamage} Boss HP). Play stronger proof to rewrite.
                   </span>
                 )}
                 {state.lastOutcome.verdict === 'backfire' && (
-                  <span className="accent-red">
-                    BACKFIRE! −{state.lastOutcome.playerDamage} Hireability HP · Streak combo reset!
+                  <span className="tone-bad">
+                    BACKFIRE! −{state.lastOutcome.playerDamage} HP · Streak combo reset!
                   </span>
                 )}
               </div>
@@ -242,11 +230,11 @@ export function BattleScreen({
         </div>
       </section>
 
-      {/* Minecraft-Style Numbered Hotbar */}
-      <section className="hotbar-section" aria-label="Proof of work hotbar">
-        <div className="panel-head">
-          <span>PROOF-OF-WORK HOTBAR (FROM YOUR NOTION / STREAK LOG)</span>
-          <span className="hint-inline">Click slot or press 1–{availableCards.length}</span>
+      {/* Proof-of-Work Card Deck (Keys 1–7) */}
+      <section className="scrim-panel deck-bar" aria-label="Proof of work cards">
+        <div className="scrim-head">
+          <span>PLAY PROOF FROM YOUR NOTION / STREAK LOG</span>
+          <span>CLICK OR PRESS 1–{availableCards.length}</span>
         </div>
         <div className="card-hand">
           {availableCards.map((card, index) => {
@@ -267,7 +255,7 @@ export function BattleScreen({
                   </span>
                 </div>
                 <div className="card-title">{card.title}</div>
-                <div className="card-foot">{used ? 'USED' : 'EQUIP →'}</div>
+                <div className="card-foot">{used ? 'PLAYED' : 'COUNTER →'}</div>
               </button>
             )
           })}
