@@ -66,8 +66,8 @@ export function CouncilView({ busy, lastResult, onAskCouncil }: CouncilViewProps
       ctx.ellipse(x, y + 22, 20, 6, 0, 0, Math.PI * 2)
       ctx.fill()
 
-      // Flapping wings during fight
-      const wingAngle = flapping ? Math.sin(t * 28) * 14 : 0
+      // Flapping wings during fight (gentle readable pace)
+      const wingAngle = flapping ? Math.sin(t * 11) * 11 : 0
       ctx.fillStyle = color
       ctx.strokeStyle = '#111827'
       ctx.lineWidth = 2.2
@@ -156,7 +156,7 @@ export function CouncilView({ busy, lastResult, onAskCouncil }: CouncilViewProps
       shoutTimer += 0.016
       const fighting = busyRef.current || !hasVerdictRef.current
 
-      if (shoutTimer > 1.4) {
+      if (shoutTimer > 2.6) {
         shoutTimer = 0
         for (const f of fighters) {
           const list = SHOUTS[f.id]
@@ -198,16 +198,16 @@ export function CouncilView({ busy, lastResult, onAskCouncil }: CouncilViewProps
           ctx.fill()
           ctx.stroke()
 
-          // Move 3 fighting ducks toward center clash & bounce off each other
-          const speed = busyRef.current ? 4.4 : 1.7
+          // Move 3 fighting ducks smoothly and slowly so shout bubbles are easy to read
+          const speed = busyRef.current ? 1.15 : 0.42
           fighters.forEach((f, idx) => {
             const angle = t * speed + idx * ((Math.PI * 2) / 3)
-            const radiusX = busyRef.current ? 92 : 165
-            const radiusY = busyRef.current ? 22 : 16
+            const radiusX = busyRef.current ? 115 : 175
+            const radiusY = busyRef.current ? 24 : 18
             const targetX = 380 + Math.cos(angle) * radiusX
-            const targetY = 160 + Math.sin(angle) * radiusY
-            f.x += (targetX - f.x) * 0.14
-            f.y += (targetY - f.y) * 0.14
+            const targetY = 162 + Math.sin(angle) * radiusY
+            f.x += (targetX - f.x) * 0.06
+            f.y += (targetY - f.y) * 0.06
 
             if (busyRef.current && Math.random() < 0.25) {
               sparks.push({

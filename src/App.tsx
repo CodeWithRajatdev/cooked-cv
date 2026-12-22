@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchVaultMemories, runVaultCouncil, sendVaultChat, type CouncilResult } from './api/vault'
 import { AgentInspector } from './components/AgentInspector'
 import { AgentOffice3D } from './components/AgentOffice3D'
+import { ApiConnectView } from './components/ApiConnectView'
 import { CouncilView } from './components/CouncilView'
+import { Landing3D } from './components/Landing3D'
 import { MemoryGraphView } from './components/MemoryGraphView'
 import { VaultPanel } from './components/VaultPanel'
 import {
@@ -25,8 +27,7 @@ import {
 } from './world/simulation'
 import type { AgentId, BgmTrack, MemoryItem, OfficeWorld } from './world/types'
 
-type NavTab = 'home' | 'playground' | 'council' | 'memories' | 'graph' | 'api'
-type DispatchMode = 'agent1' | 'agent2' | 'council'
+type NavTab = 'home' | 'council' | 'memories' | 'graph' | 'api'
 
 const TRACKS: Array<{ id: BgmTrack; label: string }> = [
   { id: 'lofi', label: 'Lo-Fi' },
@@ -35,12 +36,11 @@ const TRACKS: Array<{ id: BgmTrack; label: string }> = [
 ]
 
 const TAB_TITLES: Record<NavTab, string> = {
-  home: 'LIVING AGENT OFFICE',
-  playground: '3-COLUMN PLAYGROUND',
+  home: '3D LIVING AGENT HQ',
   council: 'MULTI-AGENT COUNCIL',
   memories: 'SHARED MEMORY VAULT',
   graph: 'LIVE MEMORY GRAPH',
-  api: 'API & CONNECT',
+  api: 'CONNECT YOUR AGENT',
 }
 
 function getOrCreateUserId(): string {
@@ -53,20 +53,17 @@ function getOrCreateUserId(): string {
 }
 
 export default function App() {
+  const [showLanding, setShowLanding] = useState(true)
   const [userId] = useState<string>(() => getOrCreateUserId())
   const [activeTab, setActiveTab] = useState<NavTab>('home')
   const worldRef = useRef<OfficeWorld>(createInitialWorld())
-  const [selectedAgentId, setSelectedAgentId] = useState<AgentId | null>('agent1')
+  const [selectedAgentId, setSelectedAgentId] = useState<AgentId | null>(null)
   const [inspectedAgent, setInspectedAgent] = useState(() => createInitialWorld().agents.agent1)
+  const [showVaultDrawer, setShowVaultDrawer] = useState(false)
   const [memories, setMemories] = useState<MemoryItem[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [vaultLive, setVaultLive] = useState(true)
-  const [mode, setMode] = useState<DispatchMode>('agent1')
   const [prompt, setPrompt] = useState('')
-  const [pgAgent1Input, setPgAgent1Input] = useState('')
-  const [pgAgent2Input, setPgAgent2Input] = useState('')
-  const [pgAgent1Log, setPgAgent1Log] = useState<string[]>([])
-  const [pgAgent2Log, setPgAgent2Log] = useState<string[]>([])
   const [councilResult, setCouncilResult] = useState<CouncilResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -146,58 +143,43 @@ export default function App() {
     refreshUi()
   }
 
-  const runChatTask = useCallback(
-    async (agent: 'agent1' | 'agent2', message: string) => {
+  // Single Integrated ProDucktive Agent: handles multi-instructions, updates Memory Vault & moves ducks
+  const runIntegratedAgent = useCallback(
+    async (message: string) => {
       unlockAudio()
       startBgm('lofi')
       setBusy(true)
-      setSelectedAgentId(agent)
+      setSelectedAgentId('agent1')
       const world = worldRef.current
-      const agentObj = world.agents[agent]
 
-      setAgentWorking(
-        world,
-        agent,
-        agent === 'agent1' ? `Listening & extracting memory: "${message}"` : `Querying Shared Vault for: "${message}"`,
-        agent === 'agent1' ? 'Learning' : 'Recalling',
-      )
+      setAgentWorking(world, 'agent1', `Processing instruction & updating Shared Vault: "${message}"`, 'Working')
+      setAgentWorking(world, 'agent2', `Syncing latest Vault context for connected bots`, 'Syncing')
       playSfx('packet')
-      if (agent === 'agent2') {
-        spawnMemoryPacket(world, VAULT_POS, agentObj.desk, '#a78bfa', 'Recall')
-      }
-      refreshUi(agent)
+      spawnMemoryPacket(world, world.agents.agent1.desk, VAULT_POS, '#fb923c', 'Sync')
+      spawnMemoryPacket(world, VAULT_POS, world.agents.agent2.desk, '#a78bfa', 'Broadcast')
+      refreshUi('agent1')
 
-      const result = await sendVaultChat(userId, agent, message, memories)
+      const result = await sendVaultChat(userId, 'agent1', message, memories)
       setVaultLive(result.live)
 
-      if (agent === 'agent1') {
-        setPgAgent1Log((prev) => [`You: ${message}`, `Agent 1: ${result.reply}`, ...prev].slice(0, 8))
-        spawnMemoryPacket(world, agentObj.desk, VAULT_POS, '#fb923c', 'Saved')
-        if (result.learnedFacts.length > 0) {
-          const added: MemoryItem[] = result.learnedFacts.map((fact, idx) => ({
-            id: `local-${Date.now()}-${idx}`,
-            user_id: userId,
-            fact,
-            category: 'general',
-            source_agent: 'agent1',
-            created_at: new Date().toISOString(),
-          }))
-          setMemories((prev) => [...added, ...prev])
-        }
-      } else {
-        setPgAgent2Log((prev) => [`You: ${message}`, `Agent 2: ${result.reply}`, ...prev].slice(0, 8))
+      if (result.learnedFacts.length > 0) {
+        const added: MemoryItem[] = result.learnedFacts.map((fact, idx) => ({
+          id: `local-${Date.now()}-${idx}`,
+          user_id: userId,
+          fact,
+          category: 'general',
+          source_agent: 'producktive',
+          created_at: new Date().toISOString(),
+        }))
+        setMemories((prev) => [...added, ...prev])
       }
 
-      setAgentCompleted(
-        world,
-        agent,
-        result.reply,
-        agent === 'agent1' ? 'Saved to Vault' : `Recalled (${result.recalledCount})`,
-      )
+      setAgentCompleted(world, 'agent1', result.reply, 'Synced Vault')
+      setAgentCompleted(world, 'agent2', 'All connected local/cloud agents updated.', 'In Sync')
       playSfx('chime')
       if (result.live) void syncVault()
       setBusy(false)
-      refreshUi(agent)
+      refreshUi('agent1')
     },
     [userId, memories, refreshUi, syncVault],
   )
@@ -212,10 +194,10 @@ export default function App() {
       const world = worldRef.current
       playSfx('council')
 
-      setAgentWorking(world, 'architect', `Designing systems approach: "${message}"`, 'Working')
-      setAgentWorking(world, 'pragmatist', `Scoping fast MVP path: "${message}"`, 'Working')
-      setAgentWorking(world, 'critic', `Checking edge cases: "${message}"`, 'Working')
-      setAgentWorking(world, 'judge', `Gathering Council around Shared Vault`, 'Observing', { x: 480, y: 158 })
+      setAgentWorking(world, 'architect', `Designing systems approach: "${message}"`, 'Debating')
+      setAgentWorking(world, 'pragmatist', `Scoping fast shippable path: "${message}"`, 'Debating')
+      setAgentWorking(world, 'critic', `Stress-testing edge cases: "${message}"`, 'Debating')
+      setAgentWorking(world, 'judge', `Gathering Council around Shared Vault`, 'Judging', { x: 480, y: 158 })
 
       spawnMemoryPacket(world, VAULT_POS, world.agents.architect.desk, '#38bdf8', 'Context')
       spawnMemoryPacket(world, VAULT_POS, world.agents.pragmatist.desk, '#34d399', 'Context')
@@ -246,9 +228,9 @@ export default function App() {
 
   async function handleSampleFlow() {
     if (busy) return
-    await runChatTask('agent1', "Hi, I'm Rajat from Pune. I'm building ProDucktive and I love filter coffee.")
-    await new Promise((r) => window.setTimeout(r, 2400))
-    await runChatTask('agent2', 'Where am I from and what drink should you order me?')
+    await runIntegratedAgent("Hi, I'm Rajat from Pune, a B.Tech IT student building ProDucktive who loves filter coffee.")
+    await new Promise((r) => window.setTimeout(r, 1500))
+    await runCouncilTask('Given what you know about me, plan my ideal weekend build sprint.')
   }
 
   function handleDispatch(e: React.FormEvent) {
@@ -256,11 +238,30 @@ export default function App() {
     if (!prompt.trim() || busy) return
     const text = prompt.trim()
     setPrompt('')
-    if (mode === 'council') {
-      void runCouncilTask(text)
-    } else {
-      void runChatTask(mode, text)
-    }
+    void runIntegratedAgent(text)
+  }
+
+  if (showLanding) {
+    return (
+      <Landing3D
+        onEnterHq={() => {
+          unlockAudio()
+          startBgm('lofi')
+          setShowLanding(false)
+          setActiveTab('home')
+        }}
+        onOpenCouncil={() => {
+          unlockAudio()
+          startBgm('lofi')
+          setShowLanding(false)
+          setActiveTab('council')
+        }}
+        onOpenApi={() => {
+          setShowLanding(false)
+          setActiveTab('api')
+        }}
+      />
+    )
   }
 
   const filteredMemories = searchQuery.trim()
@@ -269,12 +270,12 @@ export default function App() {
 
   return (
     <div className="dash-layout">
-      {/* Neo-Brutalist Left Sidebar matching user's screenshot */}
+      {/* Neo-Brutalist Left Sidebar */}
       <aside className="dash-sidebar" aria-label="ProDucktive navigation">
-        <div className="sidebar-brand">
+        <button type="button" className="sidebar-brand-btn" onClick={() => setShowLanding(true)}>
           <span className="brand-square">🦆</span>
           <span className="brand-word">PRODUCKTIVE</span>
-        </div>
+        </button>
 
         <div className="user-pill-card">
           <span className="user-avatar-sq">{userId.slice(-2).toUpperCase()}</span>
@@ -288,18 +289,11 @@ export default function App() {
             className={`nav-btn ${activeTab === 'home' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('home')}
           >
-            <span>🏠 Home</span>
+            <span>🏠 3D HQ</span>
+            <span className="nav-tag">FULL</span>
           </button>
 
           <div className="nav-group-label">AGENTS</div>
-          <button
-            type="button"
-            className={`nav-btn ${activeTab === 'playground' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('playground')}
-          >
-            <span>▷ Playground</span>
-            <span className="nav-tag">3-COL</span>
-          </button>
           <button
             type="button"
             className={`nav-btn ${activeTab === 'council' ? 'is-active' : ''}`}
@@ -362,11 +356,7 @@ export default function App() {
             <button type="button" className="btn-brutal btn-yellow" onClick={handleSampleFlow} disabled={busy}>
               ▶ SAMPLE FLOW
             </button>
-            <button
-              type="button"
-              className="btn-brutal btn-mint"
-              onClick={() => setActiveTab('memories')}
-            >
+            <button type="button" className="btn-brutal btn-mint" onClick={() => setActiveTab('memories')}>
               + MEMORY
             </button>
 
@@ -391,218 +381,107 @@ export default function App() {
           </div>
         </header>
 
-        <div className="dash-body">
-          {/* TAB 1: HOME — Living 2D AI Agent Office + Biscuit Fetch Dog */}
-          {activeTab === 'home' && (
-            <div className="hub-grid">
-              <div className="office-column">
-                <div className="office-toolbar">
-                  <span className="live-chip is-live">LIVE · OBSERVING 6 AGENTS</span>
-                  <div className="office-toolbar-btns">
-                    <button type="button" className="btn-brutal btn-white" onClick={() => handleThrowBall()}>
-                      🎾 Throw Ball
-                    </button>
-                    <button type="button" className="btn-brutal btn-white" onClick={handleTogglePause}>
-                      {paused ? '▶ Resume' : '⏸ Pause'}
-                    </button>
-                  </div>
-                </div>
+        {/* TAB 1: FULL-SCREEN 3D HQ */}
+        {activeTab === 'home' && (
+          <div className="hq-fullscreen-wrap">
+            <AgentOffice3D
+              worldRef={worldRef}
+              selectedAgentId={selectedAgentId}
+              memoryCount={memories.length}
+              onSelectAgent={(id) => {
+                playSfx('click')
+                setSelectedAgentId(id)
+                refreshUi(id)
+              }}
+              onThrowBallAt={(x, y) => handleThrowBall(x, y)}
+            />
 
-                <AgentOffice3D
-                  worldRef={worldRef}
-                  selectedAgentId={selectedAgentId}
-                  memoryCount={memories.length}
-                  onSelectAgent={(id) => {
-                    playSfx('click')
-                    setSelectedAgentId(id)
-                    refreshUi(id)
-                  }}
-                  onThrowBallAt={(x, y) => handleThrowBall(x, y)}
-                />
+            {/* Floating HQ Quick Controls (Top-Right below Sky toggle) */}
+            <div className="hq-float-controls">
+              <button type="button" className="btn-brutal btn-white" onClick={() => handleThrowBall()}>
+                🎾 Throw Ball
+              </button>
+              <button type="button" className="btn-brutal btn-white" onClick={handleTogglePause}>
+                {paused ? '▶ Resume' : '⏸ Pause'}
+              </button>
+              <button
+                type="button"
+                className="btn-brutal btn-yellow"
+                onClick={() => setShowVaultDrawer((v) => !v)}
+              >
+                📦 Vault ({memories.length})
+              </button>
+            </div>
 
-                <section className="command-bar">
-                  <div className="mode-tabs" role="tablist" aria-label="Select agent target">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mode === 'agent1'}
-                      className={`mode-tab ${mode === 'agent1' ? 'is-active' : ''}`}
-                      onClick={() => setMode('agent1')}
-                    >
-                      Agent 1 · Auto-Learn
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mode === 'agent2'}
-                      className={`mode-tab ${mode === 'agent2' ? 'is-active' : ''}`}
-                      onClick={() => setMode('agent2')}
-                    >
-                      Agent 2 · Recall
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mode === 'council'}
-                      className={`mode-tab ${mode === 'council' ? 'is-active' : ''}`}
-                      onClick={() => setMode('council')}
-                    >
-                      ⚖️ Council (3+1 Parallel)
-                    </button>
-                  </div>
-
-                  <form className="prompt-form" onSubmit={handleDispatch}>
-                    <input
-                      type="text"
-                      value={prompt}
-                      onChange={(e) => setPrompt(e.target.value)}
-                      placeholder={
-                        mode === 'agent1'
-                          ? 'Tell Agent 1 a fact (e.g. "I moved to Pune and drink filter coffee")...'
-                          : mode === 'agent2'
-                            ? 'Ask Agent 2 something you told Agent 1...'
-                            : 'Ask the 3+1 Council anything...'
-                      }
-                      disabled={busy}
-                    />
-                    <button type="submit" className="btn-brutal btn-mint" disabled={busy || !prompt.trim()}>
-                      {busy ? 'Working...' : 'Send →'}
-                    </button>
-                  </form>
-                </section>
-              </div>
-
-              <div className="side-column">
+            {/* Floating Right Drawer (only when inspecting a duck or toggling Vault) */}
+            {(selectedAgentId || showVaultDrawer) && (
+              <div className="hq-float-drawer">
                 {selectedAgentId && (
                   <AgentInspector agent={inspectedAgent} onClose={() => setSelectedAgentId(null)} />
                 )}
-                <VaultPanel
-                  userId={userId}
-                  memories={filteredMemories}
-                  isLive={vaultLive}
-                  onRefresh={() => void syncVault()}
-                  onQuickLearn={(fact) => void runChatTask('agent1', fact)}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* TAB 2: PLAYGROUND (3-COL: Agent 1 | Live Vault | Agent 2) */}
-          {activeTab === 'playground' && (
-            <section className="playground-3col">
-              <div className="side-card">
-                <h3 className="side-title">Agent 1 · Auto-Learn</h3>
-                <p className="side-sub">Tell Agent 1 anything — facts sync to Live Vault</p>
-                <form
-                  className="vault-add"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (!pgAgent1Input.trim() || busy) return
-                    const msg = pgAgent1Input.trim()
-                    setPgAgent1Input('')
-                    void runChatTask('agent1', msg)
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={pgAgent1Input}
-                    onChange={(e) => setPgAgent1Input(e.target.value)}
-                    placeholder="e.g. I live in Pune..."
+                {showVaultDrawer && (
+                  <VaultPanel
+                    userId={userId}
+                    memories={filteredMemories}
+                    isLive={vaultLive}
+                    onRefresh={() => void syncVault()}
+                    onQuickLearn={(fact) => void runIntegratedAgent(fact)}
                   />
-                  <button type="submit" className="btn-mini btn-yellow" disabled={busy || !pgAgent1Input.trim()}>
-                    Send
-                  </button>
-                </form>
-                <div className="pg-log">
-                  {pgAgent1Log.map((line, i) => (
-                    <div key={i} className="pg-line">
-                      {line}
-                    </div>
-                  ))}
-                </div>
+                )}
               </div>
+            )}
 
+            {/* Floating Bottom Integrated Agent Command Bar */}
+            <form className="hq-float-command" onSubmit={handleDispatch}>
+              <span className="cmd-badge">🦆 INTEGRATED AGENT</span>
+              <input
+                type="text"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Give multi-step instructions or share facts — every connected agent shares this Memory Vault..."
+                disabled={busy}
+              />
+              <button type="submit" className="btn-brutal btn-mint" disabled={busy || !prompt.trim()}>
+                {busy ? 'Ducks Working...' : 'Send →'}
+              </button>
+              <button
+                type="button"
+                className="btn-brutal btn-pink"
+                disabled={busy || !prompt.trim()}
+                onClick={() => {
+                  if (!prompt.trim()) return
+                  const q = prompt.trim()
+                  setPrompt('')
+                  void runCouncilTask(q)
+                }}
+              >
+                ⚡ Ask Council
+              </button>
+            </form>
+          </div>
+        )}
+
+        {activeTab !== 'home' && (
+          <div className="dash-body">
+            {activeTab === 'council' && (
+              <CouncilView busy={busy} lastResult={councilResult} onAskCouncil={runCouncilTask} />
+            )}
+
+            {activeTab === 'memories' && (
               <VaultPanel
                 userId={userId}
                 memories={filteredMemories}
                 isLive={vaultLive}
                 onRefresh={() => void syncVault()}
-                onQuickLearn={(fact) => void runChatTask('agent1', fact)}
+                onQuickLearn={(fact) => void runIntegratedAgent(fact)}
               />
+            )}
 
-              <div className="side-card">
-                <h3 className="side-title">Agent 2 · Cross-Agent Recall</h3>
-                <p className="side-sub">Separate chat — already knows what you told Agent 1</p>
-                <form
-                  className="vault-add"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (!pgAgent2Input.trim() || busy) return
-                    const msg = pgAgent2Input.trim()
-                    setPgAgent2Input('')
-                    void runChatTask('agent2', msg)
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={pgAgent2Input}
-                    onChange={(e) => setPgAgent2Input(e.target.value)}
-                    placeholder="e.g. Where do I live?"
-                  />
-                  <button type="submit" className="btn-mini btn-mint" disabled={busy || !pgAgent2Input.trim()}>
-                    Ask
-                  </button>
-                </form>
-                <div className="pg-log">
-                  {pgAgent2Log.map((line, i) => (
-                    <div key={i} className="pg-line">
-                      {line}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
+            {activeTab === 'graph' && <MemoryGraphView userId={userId} memories={filteredMemories} />}
 
-          {/* TAB 3: COUNCIL JUDGE (3+1 Duck Debate Fight Ring!) */}
-          {activeTab === 'council' && (
-            <CouncilView busy={busy} lastResult={councilResult} onAskCouncil={runCouncilTask} />
-          )}
-
-          {/* TAB 4: MEMORIES */}
-          {activeTab === 'memories' && (
-            <VaultPanel
-              userId={userId}
-              memories={filteredMemories}
-              isLive={vaultLive}
-              onRefresh={() => void syncVault()}
-              onQuickLearn={(fact) => void runChatTask('agent1', fact)}
-            />
-          )}
-
-          {/* TAB 5: GRAPH */}
-          {activeTab === 'graph' && <MemoryGraphView userId={userId} memories={filteredMemories} />}
-
-          {/* TAB 6: API & CONNECT */}
-          {activeTab === 'api' && (
-            <section className="side-card">
-              <h3 className="side-title">Connect Any AI Agent to Your ProDucktive Vault</h3>
-              <p className="side-sub">Open REST API · No API Key Required · CORS Enabled</p>
-              <pre className="api-snippet">{`# 1. Chat & Auto-Learn (Agent 1)
-curl -X POST https://unified-memory.memrail.workers.dev/api/chat \\
-  -H "Content-Type: application/json" \\
-  -d '{"user_id":"${userId}","agent":"agent1","message":"I build AI tools in Pune"}'
-
-# 2. List Shared Vault Memories
-curl "https://unified-memory.memrail.workers.dev/api/memories?user_id=${userId}"
-
-# 3. Query the 3+1 Duck Council
-curl -X POST https://unified-memory.memrail.workers.dev/api/council \\
-  -H "Content-Type: application/json" \\
-  -d '{"user_id":"${userId}","message":"Best architecture for multi-agent memory?"}'`}</pre>
-            </section>
-          )}
-        </div>
+            {activeTab === 'api' && <ApiConnectView userId={userId} />}
+          </div>
+        )}
       </div>
     </div>
   )

@@ -388,26 +388,91 @@ export function AgentOffice3D({
     vaultLight.position.set(vaultPos3.x, 2.0, vaultPos3.z)
     scene.add(vaultLight)
 
-    // 5. 6 3D Work Desks + Glowing Monitors
+    // 5. 6 Actual Detailed Separate 3D Desk Setups (tabletop, 4 legs, chair, monitor+stand, keyboard, lamp, mug, divider)
     const monitorMats: Record<AgentId, THREE.MeshStandardMaterial> = {} as Record<AgentId, THREE.MeshStandardMaterial>
     const deskWood = new THREE.MeshStandardMaterial({ color: 0xd9a166, roughness: 0.65 })
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+    const chairMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 })
+    const kbMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+    const lampShadeMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 0.45 })
+    const dividerMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 })
+
     for (const agent of Object.values(worldRef.current.agents)) {
       const p = to3D(agent.desk.x, agent.desk.y)
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 1.0), deskWood)
-      desk.position.set(p.x, 0.36, p.z - 0.65)
-      desk.castShadow = true
-      desk.receiveShadow = true
-      scene.add(desk)
+      const deskGroup = new THREE.Group()
+      deskGroup.position.set(p.x, 0, p.z - 0.65)
+
+      // Tabletop
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 1.1), deskWood)
+      top.position.y = 0.72
+      top.castShadow = true
+      top.receiveShadow = true
+      deskGroup.add(top)
+
+      // 4 Desk Legs
+      for (const [lx, lz] of [
+        [-1.0, -0.42],
+        [1.0, -0.42],
+        [-1.0, 0.42],
+        [1.0, 0.42],
+      ]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1), legMat)
+        leg.position.set(lx, 0.35, lz)
+        leg.castShadow = true
+        deskGroup.add(leg)
+      }
+
+      // Low privacy divider panel behind desk
+      const divider = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.55, 0.08), dividerMat)
+      divider.position.set(0, 1.0, -0.52)
+      deskGroup.add(divider)
+
+      // Monitor Stand + Glowing Widescreen Monitor
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.14), legMat)
+      stand.position.set(0, 0.88, -0.22)
+      deskGroup.add(stand)
 
       const monMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0,
+        color: 0xf1f5f9,
         emissive: 0x10b981,
-        emissiveIntensity: 0.1,
+        emissiveIntensity: 0.12,
       })
       monitorMats[agent.id] = monMat
-      const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.1), monMat)
-      monitor.position.set(p.x, 1.02, p.z - 0.72)
-      scene.add(monitor)
+      const monitor = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.08), monMat)
+      monitor.position.set(0, 1.18, -0.22)
+      monitor.castShadow = true
+      deskGroup.add(monitor)
+
+      // Keyboard
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.24), kbMat)
+      kb.position.set(0, 0.8, 0.16)
+      deskGroup.add(kb)
+
+      // Desk Lamp
+      const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.38, 6), legMat)
+      lampPost.position.set(0.84, 0.96, -0.24)
+      const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.18, 8), lampShadeMat)
+      lampShade.position.set(0.84, 1.18, -0.24)
+      deskGroup.add(lampPost, lampShade)
+
+      // Coffee Mug
+      const mug = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.06, 0.14, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffffff }),
+      )
+      mug.position.set(-0.78, 0.85, 0.18)
+      deskGroup.add(mug)
+
+      // Ergonomic Office Chair behind desk
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.1, 0.62), chairMat)
+      seat.position.set(0, 0.44, 0.88)
+      const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.56, 0.1), chairMat)
+      backrest.position.set(0, 0.74, 1.16)
+      const chairStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.42, 6), legMat)
+      chairStem.position.set(0, 0.21, 0.88)
+      deskGroup.add(seat, backrest, chairStem)
+
+      scene.add(deskGroup)
     }
 
     // 6. 6 3D Duck Agent Meshes
