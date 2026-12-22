@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BOSSES } from '../game/demoData'
+import { BOSSES, PLAYER_AVATARS } from '../game/demoData'
 import { compileUpgradedCv } from '../game/engine'
 import type { FightState } from '../game/types'
 
@@ -12,6 +12,7 @@ interface EndScreenProps {
 export function EndScreen({ state, onRematch, onBackToMenu }: EndScreenProps) {
   const [copied, setCopied] = useState(false)
   const boss = BOSSES[state.payload.bossId]
+  const avatar = PLAYER_AVATARS[state.playerAvatarId]
   const won = state.status === 'won'
   const upgradedMd = compileUpgradedCv(state)
   const crits = state.log.filter((l) => l.verdict === 'crit').length
@@ -37,10 +38,15 @@ export function EndScreen({ state, onRematch, onBackToMenu }: EndScreenProps) {
   return (
     <main className="end-shell">
       <section className={`verdict-banner ${won ? 'banner-win' : 'banner-lose'}`}>
+        <div className="verdict-portraits">
+          <img src={avatar.portraitUrl} alt={avatar.name} className="pixel-portrait" />
+          <span className="vs-badge">{won ? 'WINS' : 'COOKED'}</span>
+          <img src={boss.portraitUrl} alt={boss.name} className="pixel-portrait" />
+        </div>
         <div className="kicker">{won ? 'BOSS DEFEATED // SHORTLISTED' : 'COOKED // APPLICATION ARCHIVED'}</div>
         <h1 className="title-display">{won ? 'FINE. SHORTLIST.' : 'WE ARE MOVING FORWARD.'}</h1>
         <p className="verdict-quote">
-          {boss.avatarEmoji} {boss.name}: “{won ? boss.winLine : boss.loseLine}”
+          {boss.name}: “{won ? boss.winLine : boss.loseLine}”
         </p>
 
         <div className="stats-row">
@@ -57,7 +63,7 @@ export function EndScreen({ state, onRematch, onBackToMenu }: EndScreenProps) {
             <strong>{backfires}</strong>
           </div>
           <div className="stat-box">
-            <span>TURNS LEFT</span>
+            <span>TORCHES LEFT</span>
             <strong>{state.patience}</strong>
           </div>
         </div>
@@ -89,10 +95,10 @@ export function EndScreen({ state, onRematch, onBackToMenu }: EndScreenProps) {
             </div>
           </div>
           <p>
-            Hi {state.payload.candidateName}, thank you for applying to {boss.company}. After reviewing your resume (and
-            that localStorage todo app), we have decided to move forward with candidates who brought production metrics.
+            Hi {state.payload.candidateName}, thank you for applying to {boss.company}. After reviewing your resume, we
+            have decided to move forward with candidates who brought real metrics from their build log.
           </p>
-          <p className="hint-line">Tip: Play high-streak builds that directly match the boss&apos;s domain.</p>
+          <p className="hint-line">Tip: Play high-streak proof cards that match {boss.name}&apos;s domain.</p>
         </section>
       )}
 
@@ -101,7 +107,7 @@ export function EndScreen({ state, onRematch, onBackToMenu }: EndScreenProps) {
           {won ? 'FIGHT AGAIN' : 'REMATCH BOSS →'}
         </button>
         <button type="button" className="btn btn-secondary" onClick={onBackToMenu}>
-          SWITCH BOSS / PASTE NEW CV
+          CHARACTER SHEET / NEW CV
         </button>
       </div>
     </main>

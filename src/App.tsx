@@ -2,15 +2,28 @@ import { useCallback, useState } from 'react'
 import { BattleScreen } from './components/BattleScreen'
 import { EndScreen } from './components/EndScreen'
 import { SetupScreen } from './components/SetupScreen'
-import { getMuted, playSfx, setMuted, speakLine, stopVoice, unlockAudio } from './game/audio'
+import {
+  getBgmMuted,
+  getMuted,
+  playSfx,
+  setBgmMuted,
+  setMuted,
+  speakLine,
+  startBgm,
+  stopBgm,
+  stopVoice,
+  unlockAudio,
+} from './game/audio'
 import { BOSSES, DEMO_PAYLOADS } from './game/demoData'
 import { createFight, getActiveBullet, playCard } from './game/engine'
-import type { BossId, FightState, RoastPayload } from './game/types'
+import type { BossId, FightState, PlayerAvatarId, RoastPayload } from './game/types'
 
 export default function App() {
-  const [selectedBoss, setSelectedBoss] = useState<BossId>('fintech')
+  const [selectedAvatar, setSelectedAvatar] = useState<PlayerAvatarId>('rahul')
+  const [selectedBoss, setSelectedBoss] = useState<BossId>('tech')
   const [fight, setFight] = useState<FightState | null>(null)
   const [muted, setMutedState] = useState(getMuted())
+  const [bgmMuted, setBgmMutedState] = useState(getBgmMuted())
   const [isLoading, setIsLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [shakeKey, setShakeKey] = useState(0)
@@ -22,15 +35,23 @@ export default function App() {
     setMutedState(next)
   }
 
+  function toggleBgm() {
+    const next = !bgmMuted
+    setBgmMuted(next)
+    setBgmMutedState(next)
+  }
+
   function startWithPayload(payload: RoastPayload) {
     unlockAudio()
-    const fresh = createFight(payload)
+    const fresh = createFight(payload, selectedAvatar)
     setFight(fresh)
+    window.scrollTo(0, 0)
     setErrorMsg(null)
+    startBgm()
     playSfx('boom')
     const firstBullet = getActiveBullet(fresh)
     const line = firstBullet ? firstBullet.roast : BOSSES[payload.bossId].openingLine
-    speakLine(line, firstBullet?.voiceUrl)
+    speakLine(line, firstBullet?.voiceUrl, payload.source === 'live')
   }
 
   function handleStartDemo() {
@@ -65,6 +86,8 @@ export default function App() {
       const outcome = next.lastOutcome
       if (!outcome) return next
 
+      const live = next.payload.source === 'live'
+
       if (outcome.verdict === 'crit') {
         playSfx('crit')
         setCritKey((k) => k + 1)
@@ -76,13 +99,15 @@ export default function App() {
       }
 
       if (next.status === 'won') {
+        stopBgm()
         playSfx('win')
-        speakLine(BOSSES[next.payload.bossId].winLine)
+        speakLine(BOSSES[next.payload.bossId].winLine, undefined, live)
       } else if (next.status === 'lost') {
+        stopBgm()
         playSfx('lose')
-        speakLine(BOSSES[next.payload.bossId].loseLine)
+        speakLine(BOSSES[next.payload.bossId].loseLine, undefined, live)
       } else {
-        speakLine(outcome.line)
+        speakLine(outcome.line, undefined, live)
       }
       return next
     })
@@ -95,24 +120,42 @@ export default function App() {
 
   function handleQuit() {
     stopVoice()
+    stopBgm()
     setFight(null)
+    window.scrollTo(0, 0)
   }
 
   return (
     <div className="app-root">
-      <button
-        type="button"
-        className="mute-fab"
-        onClick={toggleMute}
-        aria-pressed={muted}
-        aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-      >
-        {muted ? '🔇 MUTED' : '🔊 SOUND ON'}
-      </button>
+      <div className="audio-dock">
+        <button
+          type="button"
+          className="mute-fab"
+          onClick={toggleBgm}
+          aria-pressed={bgmMuted}
+          aria-label={bgmMuted ? 'Turn retro music on' : 'Turn retro music off'}
+        >
+          {bgmMuted ? '🎵 BGM OFF' : '🎵 8-BIT BGM'}
+        </button>
+        <button
+          type="button"
+          className="mute-fab"
+          onClick={toggleMute}
+          aria-pressed={muted}
+          aria-label={muted ? 'Unmute all audio' : 'Mute all audio'}
+        >
+          {muted ? '🔇 MUTED' : '🔊 SFX + VOICE'}
+        </button>
+      </div>
 
       {!fight && (
         <SetupScreen
+          selectedAvatar={selectedAvatar}
           selectedBoss={selectedBoss}
+          onSelectAvatar={(id) => {
+            playSfx('click')
+            setSelectedAvatar(id)
+          }}
           onSelectBoss={(id) => {
             playSfx('click')
             setSelectedBoss(id)
@@ -128,7 +171,7 @@ export default function App() {
         <BattleScreen
           state={fight}
           onPlayCard={handlePlayCard}
-          onReplayVoice={(line) => speakLine(line)}
+          onReplayVoice={(line) => speakLine(line, undefined, fight.payload.source === 'live')}
           onQuit={handleQuit}
           shakeKey={shakeKey}
           critKey={critKey}

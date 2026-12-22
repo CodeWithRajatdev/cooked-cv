@@ -1,14 +1,15 @@
 import { BOSSES } from './demoData'
-import type { FightState, ProofCard, RoastPayload, TurnOutcome, WeakBullet } from './types'
+import type { FightState, PlayerAvatarId, ProofCard, RoastPayload, TurnOutcome, WeakBullet } from './types'
 
 const MAX_PLAYER_HP = 100
 const START_PLAYER_HP = 65
 const MAX_BOSS_HP = 100
 const MAX_PATIENCE = 5
 
-export function createFight(payload: RoastPayload): FightState {
+export function createFight(payload: RoastPayload, playerAvatarId: PlayerAvatarId): FightState {
   return {
     payload,
+    playerAvatarId,
     status: 'playing',
     playerHp: START_PLAYER_HP,
     maxPlayerHp: MAX_PLAYER_HP,

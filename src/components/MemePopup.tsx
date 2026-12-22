@@ -5,7 +5,8 @@ interface MemeConfig {
   bottom: string
   badge: string
   tone: 'danger' | 'crit' | 'warn'
-  face: 'skull' | 'clown' | 'sideeye' | 'fire' | 'stamp' | 'bin'
+  imageUrl: string
+  alt: string
 }
 
 const MEMES: Record<MemeTag, MemeConfig> = {
@@ -14,66 +15,65 @@ const MEMES: Record<MemeTag, MemeConfig> = {
     bottom: 'FOR A LOCALHOST APP',
     badge: 'BUZZWORD ALERT',
     tone: 'danger',
-    face: 'sideeye',
+    imageUrl: '/assets/memes/meme-buzzword.jpg',
+    alt: 'Skeptical side-eye pixel puppet staring at buzzword errors',
   },
   NO_METRICS: {
     top: '"IMPROVED PERFORMANCE"',
     bottom: 'SOURCE: TRUST ME BRO',
     badge: 'ZERO METRICS',
     tone: 'danger',
-    face: 'skull',
+    imageUrl: '/assets/memes/meme-buzzword.jpg',
+    alt: 'Skeptical pixel puppet judging missing metrics',
   },
   TUTORIAL_HELL: {
     top: 'WATCHED 6HR COURSE AT 2X',
     bottom: 'SHIPPED ZERO LINES',
     badge: 'TUTORIAL HELL',
     tone: 'danger',
-    face: 'clown',
+    imageUrl: '/assets/memes/meme-clown.svg',
+    alt: 'Pixel clown with headphones watching endless tutorials',
   },
   STREAK_BROKEN: {
     top: '0-DAY BUILD STREAK',
     bottom: '4 HRS COLOR-CODING NOTION',
     badge: 'STREAK BROKEN',
     tone: 'danger',
-    face: 'clown',
+    imageUrl: '/assets/memes/meme-clown.svg',
+    alt: 'Pixel clown with broken streak chain',
   },
   WRONG_DOMAIN: {
     top: 'BRINGING A TODO APP',
     bottom: 'TO A PRODUCTION BOSS FIGHT',
     badge: 'WRONG DOMAIN',
     tone: 'warn',
-    face: 'sideeye',
+    imageUrl: '/assets/memes/meme-buzzword.jpg',
+    alt: 'Side-eye pixel reaction for wrong domain',
   },
   FINTECH_CRIT: {
     top: 'ACTUAL METRICS DETECTED',
-    bottom: 'SUPER EFFECTIVE HIT',
+    bottom: 'SUPER EFFECTIVE HIT!',
     badge: 'CRITICAL PROOF',
     tone: 'crit',
-    face: 'fire',
+    imageUrl: '/assets/memes/meme-crit.jpg',
+    alt: 'Pixel gigachad blasting boss with green laser eyes',
   },
   REDEMPTION: {
     top: 'RECEIPTS FROM THE LOG',
     bottom: 'RECRUITER SPEECHLESS',
     badge: 'REDEMPTION',
     tone: 'crit',
-    face: 'stamp',
+    imageUrl: '/assets/memes/meme-crit.jpg',
+    alt: 'Pixel hero landing a critical proof hit',
   },
   REJECTED: {
     top: 'UNFORTUNATELY...',
     bottom: 'MOVING FORWARD WITH OTHERS',
     badge: 'AUTO-REJECTED',
     tone: 'danger',
-    face: 'bin',
+    imageUrl: '/assets/memes/meme-rejected.svg',
+    alt: 'Flaming resume flying into a pixel trash bin',
   },
-}
-
-const FACE_EMOJI: Record<MemeConfig['face'], string> = {
-  skull: '💀',
-  clown: '🤡',
-  sideeye: '👀',
-  fire: '🔥',
-  stamp: '✅',
-  bin: '🗑️',
 }
 
 interface MemePopupProps {
@@ -86,12 +86,10 @@ export function MemePopup({ tag, keyId }: MemePopupProps) {
   return (
     <aside key={keyId} className={`meme-card meme-${meme.tone}`} aria-live="polite">
       <div className="meme-badge">{meme.badge}</div>
-      <div className="meme-stage">
-        <span className="meme-top">{meme.top}</span>
-        <span className="meme-face" aria-hidden="true">
-          {FACE_EMOJI[meme.face]}
-        </span>
-        <span className="meme-bottom">{meme.bottom}</span>
+      <div className="meme-media-wrap">
+        <img src={meme.imageUrl} alt={meme.alt} className="meme-img" />
+        <span className="meme-caption meme-caption-top">{meme.top}</span>
+        <span className="meme-caption meme-caption-bottom">{meme.bottom}</span>
       </div>
     </aside>
   )

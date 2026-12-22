@@ -1,4 +1,6 @@
-export type BossId = 'fintech' | 'ai' | 'bigtech'
+export type BossId = 'hr' | 'tech' | 'nontech' | 'knowitall'
+
+export type PlayerAvatarId = 'rahul' | 'neha' | 'aarav' | 'meera'
 
 export type MemeTag =
   | 'BUZZWORD_OVERLOAD'
@@ -13,14 +15,26 @@ export type MemeTag =
 export interface BossProfile {
   id: BossId
   name: string
+  archetype: string
   role: string
   company: string
+  tier: 'S' | 'A' | 'B'
   tagline: string
   openingLine: string
   winLine: string
   loseLine: string
   accent: string
-  avatarEmoji: string
+  portraitUrl: string
+}
+
+export interface PlayerAvatar {
+  id: PlayerAvatarId
+  name: string
+  field: string
+  category: 'Tech' | 'Non-Tech'
+  tier: 'S' | 'A'
+  perk: string
+  portraitUrl: string
 }
 
 export interface WeakBullet {
@@ -75,6 +89,7 @@ export type FightStatus = 'playing' | 'won' | 'lost'
 
 export interface FightState {
   payload: RoastPayload
+  playerAvatarId: PlayerAvatarId
   status: FightStatus
   playerHp: number
   maxPlayerHp: number

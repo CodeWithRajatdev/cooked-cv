@@ -2,7 +2,20 @@ type SfxName = 'boom' | 'crit' | 'trombone' | 'click' | 'win' | 'lose'
 
 let audioCtx: AudioContext | null = null
 let isMuted = false
+let isBgmMuted = false
 let currentAudio: HTMLAudioElement | null = null
+let bgmTimer: number | null = null
+let bgmStep = 0
+
+// 16-step 8-bit retro boss-fight loop (D minor chiptune)
+const LEAD_HZ = [
+  293.66, 0, 349.23, 440, 523.25, 0, 440, 349.23,
+  329.63, 0, 392, 440, 587.33, 523.25, 440, 0,
+]
+const BASS_HZ = [
+  146.83, 146.83, 146.83, 146.83, 116.54, 116.54, 116.54, 116.54,
+  130.81, 130.81, 130.81, 130.81, 110, 110, 130.81, 146.83,
+]
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -19,15 +32,79 @@ function getCtx(): AudioContext | null {
 
 export function setMuted(muted: boolean): void {
   isMuted = muted
-  if (muted) stopVoice()
+  if (muted) {
+    stopVoice()
+    stopBgm()
+  }
 }
 
 export function getMuted(): boolean {
   return isMuted
 }
 
+export function setBgmMuted(muted: boolean): void {
+  isBgmMuted = muted
+  if (muted) {
+    stopBgm()
+  } else if (!isMuted) {
+    startBgm()
+  }
+}
+
+export function getBgmMuted(): boolean {
+  return isBgmMuted
+}
+
 export function unlockAudio(): void {
   getCtx()
+}
+
+export function startBgm(): void {
+  if (isMuted || isBgmMuted || bgmTimer !== null || typeof window === 'undefined') return
+  const ctx = getCtx()
+  if (!ctx) return
+
+  bgmTimer = window.setInterval(() => {
+    if (isMuted || isBgmMuted) return
+    const c = getCtx()
+    if (!c) return
+    const now = c.currentTime
+    const lead = LEAD_HZ[bgmStep % LEAD_HZ.length]
+    const bass = BASS_HZ[bgmStep % BASS_HZ.length]
+
+    if (lead > 0) {
+      const osc = c.createOscillator()
+      const gain = c.createGain()
+      osc.type = 'square'
+      osc.frequency.setValueAtTime(lead, now)
+      gain.gain.setValueAtTime(0.032, now)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
+      osc.connect(gain).connect(c.destination)
+      osc.start(now)
+      osc.stop(now + 0.17)
+    }
+
+    if (bass > 0) {
+      const osc = c.createOscillator()
+      const gain = c.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(bass, now)
+      gain.gain.setValueAtTime(0.05, now)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18)
+      osc.connect(gain).connect(c.destination)
+      osc.start(now)
+      osc.stop(now + 0.19)
+    }
+
+    bgmStep += 1
+  }, 220)
+}
+
+export function stopBgm(): void {
+  if (bgmTimer !== null && typeof window !== 'undefined') {
+    window.clearInterval(bgmTimer)
+    bgmTimer = null
+  }
 }
 
 export function playSfx(name: SfxName): void {
@@ -39,14 +116,14 @@ export function playSfx(name: SfxName): void {
   if (name === 'click') {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
-    osc.type = 'triangle'
-    osc.frequency.setValueAtTime(520, now)
-    osc.frequency.exponentialRampToValueAtTime(180, now + 0.05)
-    gain.gain.setValueAtTime(0.15, now)
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(620, now)
+    osc.frequency.setValueAtTime(420, now + 0.03)
+    gain.gain.setValueAtTime(0.11, now)
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06)
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
-    osc.stop(now + 0.06)
+    osc.stop(now + 0.065)
     return
   }
 
@@ -54,9 +131,9 @@ export function playSfx(name: SfxName): void {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = 'sine'
-    osc.frequency.setValueAtTime(140, now)
-    osc.frequency.exponentialRampToValueAtTime(34, now + 0.42)
-    gain.gain.setValueAtTime(0.55, now)
+    osc.frequency.setValueAtTime(150, now)
+    osc.frequency.exponentialRampToValueAtTime(32, now + 0.42)
+    gain.gain.setValueAtTime(0.5, now)
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48)
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
@@ -65,17 +142,17 @@ export function playSfx(name: SfxName): void {
   }
 
   if (name === 'crit') {
-    const freqs = [392, 493.88, 587.33, 783.99]
+    const freqs = [523.25, 659.25, 783.99, 1046.5]
     freqs.forEach((f, i) => {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = 'sawtooth'
-      osc.frequency.setValueAtTime(f, now + i * 0.04)
-      gain.gain.setValueAtTime(0.12, now + i * 0.04)
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.25)
+      osc.type = 'square'
+      osc.frequency.setValueAtTime(f, now + i * 0.045)
+      gain.gain.setValueAtTime(0.11, now + i * 0.045)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.22)
       osc.connect(gain).connect(ctx.destination)
-      osc.start(now + i * 0.04)
-      osc.stop(now + i * 0.04 + 0.26)
+      osc.start(now + i * 0.045)
+      osc.stop(now + i * 0.045 + 0.23)
     })
     return
   }
@@ -83,13 +160,13 @@ export function playSfx(name: SfxName): void {
   if (name === 'trombone') {
     const notes = [293.66, 277.18, 261.63, 246.94]
     notes.forEach((f, i) => {
-      const start = now + i * 0.17
-      const dur = i === 3 ? 0.45 : 0.15
+      const start = now + i * 0.16
+      const dur = i === 3 ? 0.44 : 0.14
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = 'sawtooth'
       osc.frequency.setValueAtTime(f, start)
-      if (i === 3) osc.frequency.linearRampToValueAtTime(f - 18, start + dur)
+      if (i === 3) osc.frequency.linearRampToValueAtTime(f - 20, start + dur)
       gain.gain.setValueAtTime(0.11, start)
       gain.gain.exponentialRampToValueAtTime(0.001, start + dur)
       osc.connect(gain).connect(ctx.destination)
@@ -100,33 +177,36 @@ export function playSfx(name: SfxName): void {
   }
 
   if (name === 'win') {
-    const notes = [523.25, 659.25, 783.99, 1046.5]
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5]
     notes.forEach((f, i) => {
-      const start = now + i * 0.09
+      const start = now + i * 0.08
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = 'triangle'
+      osc.type = 'square'
       osc.frequency.setValueAtTime(f, start)
-      gain.gain.setValueAtTime(0.18, start)
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.3)
+      gain.gain.setValueAtTime(0.12, start)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28)
       osc.connect(gain).connect(ctx.destination)
       osc.start(start)
-      osc.stop(start + 0.32)
+      osc.stop(start + 0.3)
     })
     return
   }
 
   if (name === 'lose') {
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.setValueAtTime(160, now)
-    osc.frequency.linearRampToValueAtTime(95, now + 0.45)
-    gain.gain.setValueAtTime(0.14, now)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start(now)
-    osc.stop(now + 0.5)
+    const notes = [220, 196, 174.61, 146.83]
+    notes.forEach((f, i) => {
+      const start = now + i * 0.11
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'square'
+      osc.frequency.setValueAtTime(f, start)
+      gain.gain.setValueAtTime(0.11, start)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(start)
+      osc.stop(start + 0.24)
+    })
   }
 }
 
@@ -140,7 +220,7 @@ export function stopVoice(): void {
   }
 }
 
-export function speakLine(text: string, voiceUrl?: string): void {
+export function speakLine(text: string, voiceUrl?: string, useLiveTts = false): void {
   if (isMuted || !text.trim()) return
   stopVoice()
 
@@ -151,7 +231,31 @@ export function speakLine(text: string, voiceUrl?: string): void {
     return
   }
 
+  if (useLiveTts) {
+    void speakViaWorkerTts(text)
+    return
+  }
+
   speakBrowser(text)
+}
+
+async function speakViaWorkerTts(text: string): Promise<void> {
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text.slice(0, 280) }),
+    })
+    if (!res.ok) throw new Error('TTS unavailable')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const audio = new Audio(url)
+    currentAudio = audio
+    audio.onended = () => URL.revokeObjectURL(url)
+    await audio.play()
+  } catch {
+    speakBrowser(text)
+  }
 }
 
 function speakBrowser(text: string): void {

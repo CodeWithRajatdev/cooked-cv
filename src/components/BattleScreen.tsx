@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BOSSES } from '../game/demoData'
+import { BOSSES, PLAYER_AVATARS } from '../game/demoData'
 import { getActiveBullet } from '../game/engine'
 import type { FightState, MemeTag } from '../game/types'
 import { MemePopup } from './MemePopup'
@@ -13,6 +13,12 @@ interface BattleScreenProps {
   critKey: number
 }
 
+function renderHearts(hp: number, maxHp: number): string[] {
+  const total = 5
+  const filled = Math.ceil((hp / maxHp) * total)
+  return Array.from({ length: total }, (_, i) => (i < filled ? '❤️' : '🖤'))
+}
+
 export function BattleScreen({
   state,
   onPlayCard,
@@ -22,6 +28,7 @@ export function BattleScreen({
   critKey,
 }: BattleScreenProps) {
   const boss = BOSSES[state.payload.bossId]
+  const avatar = PLAYER_AVATARS[state.playerAvatarId]
   const activeBullet = getActiveBullet(state)
   const availableCards = state.payload.cards
 
@@ -57,61 +64,104 @@ export function BattleScreen({
 
   const bossPct = Math.round((state.bossHp / state.maxBossHp) * 100)
   const playerPct = Math.round((state.playerHp / state.maxPlayerHp) * 100)
+  const hearts = renderHearts(state.playerHp, state.maxPlayerHp)
+  const lastVerdict = state.lastOutcome?.verdict
 
   return (
     <main className={`battle-shell ${shakeKey > 0 ? 'do-shake' : ''}`} key={`shake-${shakeKey}`}>
       {critKey > 0 && (
         <div key={`crit-${critKey}`} className="crit-flash" aria-hidden="true">
-          SUPER EFFECTIVE!
+          CRITICAL PROOF!
         </div>
       )}
 
-      <header className="hud-bar">
-        <div className="hud-unit">
-          <div className="hud-meta">
-            <span className="hud-name">
-              {boss.avatarEmoji} {boss.name.toUpperCase()} ({boss.company})
-            </span>
-            <span className="hud-num accent-red">
-              {state.bossHp}/{state.maxBossHp} SKEPTICISM
-            </span>
-          </div>
-          <div className="hp-track" role="progressbar" aria-valuenow={state.bossHp} aria-valuemax={state.maxBossHp}>
-            <div className="hp-fill hp-boss" style={{ width: `${bossPct}%` }} />
-          </div>
-        </div>
+      {/* Minecraft-Style Voxel Playground Arena */}
+      <section className="voxel-stage" aria-label="Voxel battle playground">
+        <div className="voxel-sky">
+          <div className="voxel-hud-top">
+            <div className="hud-unit">
+              <div className="hud-meta">
+                <span className="hud-name">{avatar.name.toUpperCase()}</span>
+                <span className={`hud-num ${playerPct <= 30 ? 'accent-red' : 'accent-green'}`}>
+                  {state.playerHp}/{state.maxPlayerHp} HP
+                </span>
+              </div>
+              <div className="hearts-row" aria-label={`Hireability ${state.playerHp} out of ${state.maxPlayerHp}`}>
+                {hearts.map((h, i) => (
+                  <span key={i} className="pixel-heart" aria-hidden="true">
+                    {h}
+                  </span>
+                ))}
+              </div>
+            </div>
 
-        <div className="hud-center">
-          <div className="patience-pill" title="Turns left before the recruiter hangs up">
-            PATIENCE: <strong>{state.patience}</strong>/{state.maxPatience}
-          </div>
-          <div className="combo-pill">
-            STREAK COMBO: <strong>{state.combo}x</strong>
-          </div>
-          {state.payload.source === 'demo' && <span className="mode-badge">DEMO ARENA</span>}
-          {state.payload.source === 'live' && <span className="mode-badge mode-live">LIVE AI</span>}
-          <button type="button" className="btn-link" onClick={onQuit}>
-            Exit
-          </button>
-        </div>
+            <div className="hud-center">
+              <div className="patience-pill" title="Turns left before the recruiter hangs up">
+                TORCHES: {'🔥'.repeat(state.patience)}
+                {'⬛'.repeat(Math.max(0, state.maxPatience - state.patience))}
+              </div>
+              <div className="combo-pill">
+                COMBO <strong>{state.combo}x</strong>
+              </div>
+              <span className={`mode-badge ${state.payload.source === 'live' ? 'mode-live' : ''}`}>
+                {state.payload.source === 'live' ? 'LIVE AI' : 'DEMO'}
+              </span>
+              <button type="button" className="btn-link" onClick={onQuit}>
+                Exit
+              </button>
+            </div>
 
-        <div className="hud-unit">
-          <div className="hud-meta">
-            <span className="hud-name">YOUR HIREABILITY</span>
-            <span className={`hud-num ${playerPct <= 30 ? 'accent-red' : 'accent-green'}`}>
-              {state.playerHp}/{state.maxPlayerHp} HP
-            </span>
+            <div className="hud-unit">
+              <div className="hud-meta">
+                <span className="hud-name">{boss.name.toUpperCase()}</span>
+                <span className="hud-num accent-red">
+                  {state.bossHp}/{state.maxBossHp} HP
+                </span>
+              </div>
+              <div className="hp-track" role="progressbar" aria-valuenow={state.bossHp} aria-valuemax={state.maxBossHp}>
+                <div className="hp-fill hp-boss" style={{ width: `${bossPct}%` }} />
+              </div>
+            </div>
           </div>
-          <div
-            className="hp-track"
-            role="progressbar"
-            aria-valuenow={state.playerHp}
-            aria-valuemax={state.maxPlayerHp}
-          >
-            <div className="hp-fill hp-player" style={{ width: `${playerPct}%` }} />
+
+          <div className="voxel-fighters">
+            <div
+              key={`p-${state.log.length}`}
+              className={`fighter-slot fighter-player ${lastVerdict === 'crit' ? 'anim-lunge-right' : ''} ${lastVerdict === 'backfire' ? 'anim-hurt' : ''}`}
+            >
+              <img src={avatar.portraitUrl} alt={avatar.name} className="arena-sprite" />
+              <div className="sprite-plate">{avatar.name}</div>
+            </div>
+
+            <div className="arena-center-callout">
+              {state.lastOutcome ? (
+                <div
+                  key={`dmg-${state.log.length}`}
+                  className={`floating-callout callout-${state.lastOutcome.verdict}`}
+                >
+                  {state.lastOutcome.verdict === 'crit' && `−${state.lastOutcome.bossDamage} CRIT!`}
+                  {state.lastOutcome.verdict === 'hit' && `−${state.lastOutcome.bossDamage} HIT`}
+                  {state.lastOutcome.verdict === 'backfire' && `−${state.lastOutcome.playerDamage} BACKFIRE!`}
+                </div>
+              ) : (
+                <div className="vs-badge">VS</div>
+              )}
+            </div>
+
+            <div
+              key={`b-${state.log.length}`}
+              className={`fighter-slot fighter-boss ${lastVerdict === 'crit' ? 'anim-hurt' : ''} ${lastVerdict === 'backfire' ? 'anim-lunge-left' : ''}`}
+            >
+              <img src={boss.portraitUrl} alt={boss.name} className="arena-sprite" />
+              <div className="sprite-plate plate-boss">
+                {boss.name} ({boss.archetype})
+              </div>
+            </div>
           </div>
         </div>
-      </header>
+        <div className="voxel-grass" aria-hidden="true" />
+        <div className="voxel-dirt" aria-hidden="true" />
+      </section>
 
       <section className="arena-mid">
         <div className="cv-column">
@@ -192,10 +242,11 @@ export function BattleScreen({
         </div>
       </section>
 
-      <section className="hand-section" aria-label="Proof of work cards">
+      {/* Minecraft-Style Numbered Hotbar */}
+      <section className="hotbar-section" aria-label="Proof of work hotbar">
         <div className="panel-head">
-          <span>PICK A PROOF CARD FROM YOUR NOTION / STREAK LOG TO COUNTER</span>
-          <span className="hint-inline">Click a card or press 1–{availableCards.length}</span>
+          <span>PROOF-OF-WORK HOTBAR (FROM YOUR NOTION / STREAK LOG)</span>
+          <span className="hint-inline">Click slot or press 1–{availableCards.length}</span>
         </div>
         <div className="card-hand">
           {availableCards.map((card, index) => {
@@ -216,7 +267,7 @@ export function BattleScreen({
                   </span>
                 </div>
                 <div className="card-title">{card.title}</div>
-                <div className="card-foot">{used ? 'PLAYED' : 'PLAY PROOF →'}</div>
+                <div className="card-foot">{used ? 'USED' : 'EQUIP →'}</div>
               </button>
             )
           })}
