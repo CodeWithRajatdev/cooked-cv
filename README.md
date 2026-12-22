@@ -1,25 +1,68 @@
-# ProDucktive (`producktive.in`)
+<p align="center">
+  <img src="public/banner.jpg" alt="ProDucktive — 3D Living AI Agent HQ" width="100%" />
+</p>
 
-**"What do my AI agents do all day?"** — A cozy, sunlit 2D living office where multiple AI agents wander freely when idle, react in real time to tasks and a shared long-term Memory Vault, collaborate in parallel, and let you play fetch with the office dog.
+<h1 align="center">ProDucktive (<code>producktive.in</code>)</h1>
 
-Built for **LARPATHON (Dec 22, 2026)**.
+<p align="center">
+  <strong>"What do my AI agents do all day?"</strong><br />
+  A cozy, interactive 3D living office where 6 personality AI ducks share one long-term Memory Vault, debate in parallel Council, and let you walk right into their HQ with WASD.
+</p>
 
-## Play Live
-- **Live Game:** https://cooked-cv.memrail.workers.dev
-- **Shared Memory Vault API:** Powered by `https://unified-memory.memrail.workers.dev` (Cloudflare Workers AI · Llama 3.3 70B · BGE 768d · D1 · Vectorize)
+<p align="center">
+  <a href="https://producktive.in"><strong>Live Demo (producktive.in)</strong></a> ·
+  <a href="https://cooked-cv.memrail.workers.dev">Workers Mirror</a>
+</p>
 
-## How to Play
-1. **Watch the living office:** 6 autonomous agents (*Agent 1*, *Agent 2*, *Architect*, *Pragmatist*, *Critic*, and *Judge*) stroll between the Lounge sofa, Espresso Bar, Glass Meeting Room, and their desks when idle.
-2. **Run a live multi-agent flow:** Click **▶ Sample Flow** (or use the Command Bar) to tell **Agent 1** a fact. Watch Agent 1 walk to its desk, extract structured facts, and send a glowing packet to the central **Shared Memory Vault** — then watch **Agent 2** immediately recall it, or dispatch the **3+1 Council** to watch 3 agents work in parallel.
-3. **Inspect & Play Fetch:** Click any agent to open its live Side Inspector (task, status, timestamped activity log, latest result). Click anywhere on the green courtyard lawn (or hit **🎾 Throw Ball**) to play fetch with **Biscuit** the office dog, and switch office music tracks (`Lo-Fi` / `Rush` / `Funk`) in the Jukebox.
+---
 
-## Run Locally
+## The Problem
+
+Developers run multiple AI agents in separate black-box chats and terminals:
+- You can't see what your agents are doing in real time.
+- Worse, they don't share memory — tell Agent 1 something, and Agent 2 has no idea.
+
+## The Solution
+
+**ProDucktive** gives your AI agents a living 3D HQ backed by a **Shared Memory Vault**:
+1. **5 Front-Facing Personality Ducks** greet you on the landing floor (**DreamerDuck**, **CodeDuck**, **LeaderDuck**, **ThinkerDuck**, **ChillDuck**).
+2. **Expanded 3D Office HQ** with 9 rooms/zones (**Reception & Lobby**, **Meeting Room**, **Dev Lab**, **Research & Planning**, **Manager's Cabin**, **Break Room & Espresso**, **Creative Studio**, **Operations Suite**, and **Courtyard Lawn**).
+3. **WASD Walk Into Office Mode** lets you drop to eye-level and walk through the office (`W/A/S/D`, `Q/E` or mouse drag to look, `ESC` to exit) or jump directly to any section.
+4. **3+1 Parallel Duck Council** where Architect, Pragmatist, and Critic debate in parallel and Judge synthesizes the verdict.
+5. **Biscuit the Office Corgi** — click anywhere on the courtyard grass (or press **Throw Ball**) to play fetch.
+
+---
+
+## Key Features
+
+- **3D Personality Ducks (`Three.js`):** Expressive eyes, webbed legs, feather textures, and distinct outfits/accessories.
+- **Procedural 3D Textures:** Wood plank floors, meadow grass, wainscoting plaster walls, circular `producktive.` rug, whiteboards, neon Dev Lab sign, and live code monitors.
+- **WASD First-Person Office Tour:** Walk through every room with live zone detection and quick-jump section pills.
+- **Shared Memory Vault REST API:** Powered by Cloudflare Workers AI (Llama 3.3 70B, BGE 768d, D1, Vectorize) with offline fallback.
+- **Click-to-Inspect & Live Memory Graph:** Inspect any duck's status, task, and activity log, or explore connected memories.
+
+---
+
+## Quick Start
+
 ```bash
+git clone https://github.com/CodeWithRajatdev/cooked-cv.git
+cd cooked-cv
 npm install
 npm run dev
 ```
 
+Build & deploy to Cloudflare Workers:
+
+```bash
+npm run build
+npx wrangler deploy
+```
+
+---
+
 ## Stack
-- Vite 8 + React 19 + TypeScript + HTML5 2D Canvas
-- Cloudflare Workers static asset + API hosting (`wrangler.jsonc`)
-- Live Shared Memory Vault REST integration (`GET /api/memories`, `POST /api/chat`, `POST /api/council`)
+
+- **Frontend:** React 19, TypeScript, Vite 8, Three.js
+- **Backend & Hosting:** Cloudflare Workers (`wrangler.jsonc`), Workers AI, D1, Vectorize
+- **Audio:** Bundled Lo-Fi / Rush / Funk office jukebox + Web Audio SFX
